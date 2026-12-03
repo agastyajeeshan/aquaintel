@@ -25,6 +25,7 @@ export type PageId =
   | "climate"
   | "autonomous"
   | "edge-cloud"
+  | "mlops"
   | "auth";
 
 
@@ -87,7 +88,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isSimulateModalOpen, setIsSimulateModalOpen] = useState<boolean>(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
 
-  const isHardwareConnected = !isDemoMode && !isOffline && wsStatus === "CONNECTED";
+  // AquaIntel is currently software-first; physical hardware integration is explicitly deferred.
+  // Physical sensors and contactor relays are not physically deployed in this software phase.
+  const isHardwareConnected = false;
 
   const operatingState: OperatingState = (() => {
     if (apiError) return "ERROR";
@@ -102,7 +105,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (isDemoMode) return "Deterministic Coastal Aquaculture Simulation Engine";
     if (isOffline) return "Local Gateway Flash Buffer (Offline FIFO Spool)";
     if (wsStatus === "FAILED" || wsStatus === "DISCONNECTED") return "Local Browser Cache (Historical Readings)";
-    return "Modbus RS485 Submerged Probes & Edge RTU Controller";
+    return "AquaIntel Core Backend (Persisted Database Telemetry • Physical Hardware Deferred)";
   })();
 
   const refreshData = async () => {
@@ -175,12 +178,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                       status: update.status,
                       active_event: update.active_event,
                       water_quality: {
-                        do: update.metrics?.do?.value ?? p.water_quality.do,
-                        ph: update.metrics?.ph?.value ?? p.water_quality.ph,
-                        temperature: update.metrics?.temperature?.value ?? p.water_quality.temperature,
-                        ammonia: update.metrics?.ammonia?.value ?? p.water_quality.ammonia,
-                        salinity: update.metrics?.salinity?.value ?? p.water_quality.salinity,
-                        turbidity: update.metrics?.turbidity?.value ?? p.water_quality.turbidity,
+                        ...(p.water_quality ?? {}),
+                        do: update.metrics?.do?.value ?? p.water_quality?.do,
+                        ph: update.metrics?.ph?.value ?? p.water_quality?.ph,
+                        temperature: update.metrics?.temperature?.value ?? p.water_quality?.temperature,
+                        ammonia: update.metrics?.ammonia?.value ?? p.water_quality?.ammonia,
+                        salinity: update.metrics?.salinity?.value ?? p.water_quality?.salinity,
+                        turbidity: update.metrics?.turbidity?.value ?? p.water_quality?.turbidity,
                       },
                     };
                   });

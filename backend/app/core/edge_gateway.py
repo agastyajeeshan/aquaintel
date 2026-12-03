@@ -65,7 +65,8 @@ class EdgeGatewayService:
 
             # Dispatch notification
             if prev_state and not connected:
-                # Connection Lost
+                # Connection Lost: clear prior reconnect dedup hash so restoration can always notify
+                notification_service.clear_dedup_hash(pond_id=None, condition_detected="INTERNET_RECONNECTED", device_id=gid)
                 try:
                     from ..api.alerts import create_or_deduplicate_alert
                     create_or_deduplicate_alert(
@@ -182,7 +183,7 @@ class EdgeGatewayService:
 
         # 1. Local Edge Physical Sanity Validation
         readings_map = {sensor_type: {"value": value, "timestamp": now_dt, "unit": unit}}
-        is_valid, validation_errors = autonomous_engine.validate_sensor_telemetry(readings_map)
+        is_valid, validation_errors = autonomous_engine.validate_sensor_telemetry(readings_map, require_do=False)
         
         if not is_valid:
             return {
@@ -305,19 +306,22 @@ class EdgeGatewayService:
 
         cmd_rec.delivered_to_edge_at = now_dt
 
-        # 4. CRITICAL SAFETY GATE: Enforce Local Safety Supremacy Rule
+        # 4. CRITICAL SAFETY GATE: Enforce Local Safety Supremacy & Authoritative Actuator Safety
         # Remote commands must NEVER override local emergency biological protection!
-        pond_sensors = db.query(Sensor).filter(Sensor.pond_id == pond_id).all()
-        telemetry = {s.sensor_type: s.current_value for s in pond_sensors}
-        current_do = telemetry.get("do", 6.2)
-        current_temp = telemetry.get("temperature", 28.5)
-        current_tan = telemetry.get("tan") if telemetry.get("tan") is not None else telemetry.get("ammonia", 0.04)
-        current_ph = telemetry.get("ph", 7.9)
-        un_ionized_nh3 = autonomous_engine.calculate_unionized_ammonia(current_tan, current_temp, current_ph)
+        from .actuator_safety import ActuatorSafetyGate
+        safety_decision = ActuatorSafetyGate.evaluate_actuator_action(
+            db=db,
+            pond_id=pond_id,
+            equipment_type=equipment_type,
+            equipment_code=device_id,
+            action=action,
+            parameters=parameters,
+            is_simulation=False,
+            user_role=role
+        )
 
-        # Rule A: If pond is in emergency hypoxia (DO < 3.8 mg/L), prohibit remote STOP of aerators!
-        if current_do < 3.8 and equipment_type in ["AERATOR", "BACKUP_AERATOR"] and action in ["STOP", "STANDBY", "OFF"]:
-            reason = f"LOCAL EDGE SAFETY HOLD: Cannot shut off aerators. Pond 0{pond_id} is in critical hypoxia (DO {current_do} mg/L < 3.8 mg/L limit)."
+        if not safety_decision.is_authorized:
+            reason = safety_decision.rejection_reason or "Safety hold engaged."
             cmd_rec.status = "REJECTED_LOCAL_SAFETY_HOLD"
             cmd_rec.rejection_reason = reason
             db.commit()
@@ -329,21 +333,13 @@ class EdgeGatewayService:
                 severity="WARNING",
                 title=f"Unsafe Remote Command Blocked — Pond 0{pond_id}",
                 message=reason,
-                actual_reading=current_do,
+                actual_reading=safety_decision.effective_telemetry.get("do"),
                 unit="mg/L",
                 configured_threshold=3.8,
                 automatic_action_taken="HOLD_FAILSAFE_AERATION",
                 action_status="BLOCKED_BY_SAFETY",
-                recommended_next_steps="Aeration must continue until DO exceeds 5.5 mg/L."
+                recommended_next_steps="Operation rejected by actuator safety gate. Fresh, verified parameters required."
             )
-            return False, reason, cmd_rec
-
-        # Rule B: If toxic ammonia is acute (NH3 > 0.05 mg/L), prohibit remote feed dispensation!
-        if un_ionized_nh3 > 0.05 and equipment_type == "FEEDER" and action in ["START", "DISPENSE", "FEED"]:
-            reason = f"LOCAL EDGE SAFETY HOLD: Cannot dispense feed. Pond 0{pond_id} toxic un-ionized ammonia (NH3) is {un_ionized_nh3} mg/L (> 0.05 mg/L toxicity ceiling)."
-            cmd_rec.status = "REJECTED_LOCAL_SAFETY_HOLD"
-            cmd_rec.rejection_reason = reason
-            db.commit()
             return False, reason, cmd_rec
 
         # 5. Dispatch Command via Hardware Abstraction Layer
@@ -421,26 +417,20 @@ class EdgeGatewayService:
                 results.append({"command_id": cmd_rec.command_id, "status": "EXPIRED", "reason": cmd_rec.rejection_reason})
                 continue
 
-            # 2. Local Safety Supremacy Gate
-            pond_sensors = db.query(Sensor).filter(Sensor.pond_id == cmd_rec.pond_id).all() if cmd_rec.pond_id else []
-            telemetry = {s.sensor_type: s.current_value for s in pond_sensors}
-            current_do = telemetry.get("do", 6.2)
-            current_temp = telemetry.get("temperature", 28.5)
-            current_tan = telemetry.get("tan") if telemetry.get("tan") is not None else telemetry.get("ammonia", 0.04)
-            current_ph = telemetry.get("ph", 7.9)
-            un_ionized_nh3 = autonomous_engine.calculate_unionized_ammonia(current_tan, current_temp, current_ph)
-
-            # Rule A: Critical Hypoxia - Cannot shut off aerators!
-            if current_do < 3.8 and cmd_rec.equipment_type in ["AERATOR", "BACKUP_AERATOR"] and cmd_rec.action in ["STOP", "STANDBY", "OFF"]:
-                reason = f"LOCAL EDGE SAFETY HOLD: Cannot shut off aerators post-reconnect. Pond 0{cmd_rec.pond_id} in hypoxia (DO {current_do} < 3.8 mg/L)."
-                cmd_rec.status = "REJECTED_LOCAL_SAFETY_HOLD"
-                cmd_rec.rejection_reason = reason
-                results.append({"command_id": cmd_rec.command_id, "status": "REJECTED_LOCAL_SAFETY_HOLD", "reason": reason})
-                continue
-
-            # Rule B: Toxic Ammonia - Cannot dispense feed!
-            if un_ionized_nh3 > 0.05 and cmd_rec.equipment_type == "FEEDER" and cmd_rec.action in ["START", "DISPENSE", "FEED"]:
-                reason = f"LOCAL EDGE SAFETY HOLD: Cannot dispense feed post-reconnect. Toxic ammonia {un_ionized_nh3} mg/L > 0.05 mg/L ceiling."
+            # 2. Local Safety Supremacy & Actuator Safety Gate
+            from .actuator_safety import ActuatorSafetyGate
+            safety_decision = ActuatorSafetyGate.evaluate_actuator_action(
+                db=db,
+                pond_id=cmd_rec.pond_id or 1,
+                equipment_type=cmd_rec.equipment_type,
+                equipment_code=cmd_rec.device_id,
+                action=cmd_rec.action,
+                parameters=cmd_rec.parameters or {},
+                is_simulation=False,
+                user_role=cmd_rec.user_role
+            )
+            if not safety_decision.is_authorized:
+                reason = safety_decision.rejection_reason or "Safety hold engaged."
                 cmd_rec.status = "REJECTED_LOCAL_SAFETY_HOLD"
                 cmd_rec.rejection_reason = reason
                 results.append({"command_id": cmd_rec.command_id, "status": "REJECTED_LOCAL_SAFETY_HOLD", "reason": reason})
@@ -472,11 +462,12 @@ class EdgeGatewayService:
         """
         Idempotently flushes all buffered edge telemetry to the cloud database.
         Computes SHA-256 hash to prevent duplicate insertions upon connection flapping.
-        Also evaluates and processes any queued remote commands.
+        Flushes and syncs sensor records FIRST so queued commands are revalidated
+        against the latest synchronized edge telemetry.
         """
-        self.process_queued_remote_commands(db)
         buffered_records = db.query(EdgeTelemetryBuffer).filter(EdgeTelemetryBuffer.is_synced == False).all()
         if not buffered_records:
+            self.process_queued_remote_commands(db)
             return {
                 "synced_count": 0,
                 "status": "NO_BUFFERED_DATA",
@@ -555,6 +546,9 @@ class EdgeGatewayService:
             gw.connected_at = datetime.now(timezone.utc)
 
         db.commit()
+
+        # Re-evaluate and process queued remote commands against freshly synchronized telemetry
+        self.process_queued_remote_commands(db)
 
         return {
             "batch_id": batch_id,

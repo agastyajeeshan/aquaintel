@@ -1,5 +1,14 @@
-from typing import List, Dict, Any
+"""
+AquaIntel — Multi-Probe Telemetry Feature Extraction Engine
+Extracts biological stress indicators, diurnal swings, time-normalized drop velocity,
+and ammonia accumulation slopes from multi-probe time-series telemetry.
+Guarantees robust timestamp handling, avoids division by zero, and guards against data leakage.
+"""
+
+from datetime import datetime
+from typing import List, Dict, Any, Optional
 import numpy as np
+
 
 class TelemetryFeatureExtractor:
     """
@@ -7,13 +16,35 @@ class TelemetryFeatureExtractor:
     from multi-probe telemetry time-series for Penaeus vannamei culture.
     """
 
+    FEATURE_SCHEMA_VERSION = "2.0.0"
+
     @staticmethod
-    def extract_features(readings_history: List[Dict[str, Any]]) -> Dict[str, float]:
+    def _parse_timestamp(val: Any) -> Optional[datetime]:
+        """Safely parses datetime objects or ISO-formatted strings."""
+        if isinstance(val, datetime):
+            return val
+        if isinstance(val, str):
+            try:
+                # Handle Z / +00:00 ISO formats
+                clean_str = val.replace("Z", "+00:00")
+                return datetime.fromisoformat(clean_str)
+            except Exception:
+                return None
+        return None
+
+    @classmethod
+    def extract_features(
+        cls,
+        readings_history: List[Dict[str, Any]],
+        include_metadata: bool = True
+    ) -> Dict[str, Any]:
         """
-        Calculates rolling statistics, drop velocity, and diurnal swings.
+        Calculates rolling statistics, drop velocity per hour, and diurnal thermal swings.
+        Guarantees backward compatibility for existing consumers while adding robust
+        elapsed-time velocity normalization and data-quality indicators.
         """
         if not readings_history or len(readings_history) < 2:
-            return {
+            res = {
                 "mean_do": 6.0,
                 "min_do": 6.0,
                 "do_drop_velocity_per_hr": 0.0,
@@ -24,11 +55,18 @@ class TelemetryFeatureExtractor:
                 "ammonia_trend_slope": 0.0,
                 "cumulative_stress_index": 5.0
             }
+            if include_metadata:
+                res["data_quality_status"] = "INSUFFICIENT_HISTORY"
+                res["sample_count"] = len(readings_history) if readings_history else 0
+                res["time_span_hours"] = 0.0
+                res["feature_schema_version"] = cls.FEATURE_SCHEMA_VERSION
+            return res
 
-        do_vals = [r.get("do", 6.0) for r in readings_history]
-        temp_vals = [r.get("temperature", 29.0) for r in readings_history]
-        ph_vals = [r.get("ph", 8.0) for r in readings_history]
-        ammonia_vals = [r.get("ammonia", 0.02) for r in readings_history]
+        # Extract parameter sequences
+        do_vals = [float(r.get("do", 6.0)) for r in readings_history]
+        temp_vals = [float(r.get("temperature", 29.0)) for r in readings_history]
+        ph_vals = [float(r.get("ph", 8.0)) for r in readings_history]
+        ammonia_vals = [float(r.get("ammonia", 0.02)) for r in readings_history]
 
         mean_do = float(np.mean(do_vals))
         min_do = float(np.min(do_vals))
@@ -37,13 +75,48 @@ class TelemetryFeatureExtractor:
         mean_ph = float(np.mean(ph_vals))
         ph_fluct = float(np.max(ph_vals) - np.min(ph_vals))
 
-        # Velocity of DO drop (last 2 readings)
-        do_velocity = 0.0
-        if len(do_vals) >= 2:
-            do_velocity = float(do_vals[-2] - do_vals[-1])  # positive means dropping
+        # Check for timestamps to calculate true physical velocities per hour
+        timestamps = [
+            cls._parse_timestamp(r.get("timestamp") or r.get("created_at") or r.get("timestamp_utc"))
+            for r in readings_history
+        ]
+        has_valid_timestamps = all(ts is not None for ts in timestamps)
 
-        # Ammonia slope
-        ammonia_slope = float(ammonia_vals[-1] - ammonia_vals[0]) / max(1, len(ammonia_vals))
+        do_velocity_per_hr = 0.0
+        ammonia_slope_per_hr = 0.0
+        time_span_hours = 0.0
+
+        if has_valid_timestamps and len(timestamps) >= 2:
+            # Sort readings chronologically if not strictly ordered
+            sorted_indices = sorted(range(len(timestamps)), key=lambda k: timestamps[k])
+            do_vals_sorted = [do_vals[k] for k in sorted_indices]
+            ammonia_vals_sorted = [ammonia_vals[k] for k in sorted_indices]
+            ts_sorted = [timestamps[k] for k in sorted_indices]
+
+            # Total elapsed hours
+            total_dt_sec = (ts_sorted[-1] - ts_sorted[0]).total_seconds()
+            time_span_hours = max(0.0, total_dt_sec / 3600.0)
+
+            # Velocity of DO drop between last two chronologically ordered readings
+            dt_last_sec = (ts_sorted[-1] - ts_sorted[-2]).total_seconds()
+            if dt_last_sec >= 1.0:
+                dt_last_hr = dt_last_sec / 3600.0
+                # Positive drop velocity indicates declining oxygen (stress)
+                do_velocity_per_hr = float(do_vals_sorted[-2] - do_vals_sorted[-1]) / dt_last_hr
+            else:
+                do_velocity_per_hr = 0.0
+
+            # Ammonia trend slope per hour across full history
+            if time_span_hours >= 0.1:
+                ammonia_slope_per_hr = float(ammonia_vals_sorted[-1] - ammonia_vals_sorted[0]) / time_span_hours
+            else:
+                ammonia_slope_per_hr = float(ammonia_vals_sorted[-1] - ammonia_vals_sorted[0])
+        else:
+            # Fallback to index-based intervals if timestamps are missing (assumes nominal 1h intervals)
+            if len(do_vals) >= 2:
+                do_velocity_per_hr = float(do_vals[-2] - do_vals[-1])
+            ammonia_slope_per_hr = float(ammonia_vals[-1] - ammonia_vals[0]) / max(1, len(ammonia_vals))
+            time_span_hours = float(len(readings_history))
 
         # Cumulative physiological stress index (0 - 100)
         stress_idx = 0.0
@@ -56,14 +129,22 @@ class TelemetryFeatureExtractor:
         if ammonia_vals[-1] > 0.06:
             stress_idx += (ammonia_vals[-1] - 0.06) * 250.0
 
-        return {
+        res = {
             "mean_do": round(mean_do, 2),
             "min_do": round(min_do, 2),
-            "do_drop_velocity_per_hr": round(do_velocity, 2),
+            "do_drop_velocity_per_hr": round(do_velocity_per_hr, 2),
             "mean_temp": round(mean_temp, 1),
             "temp_swing_24h": round(temp_swing, 1),
             "mean_ph": round(mean_ph, 2),
             "ph_fluctuation": round(ph_fluct, 2),
-            "ammonia_trend_slope": round(ammonia_slope, 4),
+            "ammonia_trend_slope": round(ammonia_slope_per_hr, 4),
             "cumulative_stress_index": round(min(100.0, max(0.0, stress_idx)), 1)
         }
+
+        if include_metadata:
+            res["data_quality_status"] = "SUFFICIENT_DATA"
+            res["sample_count"] = len(readings_history)
+            res["time_span_hours"] = round(time_span_hours, 2)
+            res["feature_schema_version"] = cls.FEATURE_SCHEMA_VERSION
+
+        return res

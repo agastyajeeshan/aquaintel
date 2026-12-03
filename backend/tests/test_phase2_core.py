@@ -170,6 +170,9 @@ def test_telemetry_out_of_bounds_rejection():
 
 def test_actuator_command_lifecycle():
     """Verify issuing command, querying history, and processing device acknowledgement."""
+    from app.core.security import create_access_token
+    admin_token = create_access_token({"sub": "admin", "role": "ADMIN", "user_id": 1})
+    headers = {"Authorization": f"Bearer {admin_token}"}
     cmd_payload = {
         "schema_version": "1.0",
         "device_id": "ESP32-P01",
@@ -178,14 +181,14 @@ def test_actuator_command_lifecycle():
         "reason": "LOW_DO_COMPENSATION",
         "expires_in_seconds": 60
     }
-    res = client.post("/api/v1/devices/ESP32-P01/commands", json=cmd_payload)
+    res = client.post("/api/v1/devices/ESP32-P01/commands", json=cmd_payload, headers=headers)
     assert res.status_code == 201
     data = res.json()
     assert data["status"] == "QUEUED"
     cmd_id = data["command_id"]
 
     # Check command history
-    hist_res = client.get("/api/v1/devices/ESP32-P01/commands")
+    hist_res = client.get("/api/v1/devices/ESP32-P01/commands", headers=headers)
     assert hist_res.status_code == 200
     commands = hist_res.json()
     assert any(c["command_id"] == cmd_id and c["status"] == "PENDING" for c in commands)

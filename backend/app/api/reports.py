@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 from ..database import get_db
@@ -15,7 +15,7 @@ def generate_daily_report(db: Session = Depends(get_db)):
     aerators = db.query(Aerator).all()
     alerts = db.query(Alert).filter(Alert.status == "ACTIVE").all()
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     total_biomass = sum(p.estimated_biomass_kg or 0 for p in ponds)
     total_feed = sum(f.dispensed_today_kg or 0 for f in feeders)
     total_kwh = sum(a.total_kwh_today or 0 for a in aerators)
@@ -74,5 +74,5 @@ def export_csv_data(db: Session = Depends(get_db)):
     return Response(
         content=csv_content,
         media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename=aquaintel_farm_report_{datetime.utcnow().strftime('%Y%m%d')}.csv"}
+        headers={"Content-Disposition": f"attachment; filename=aquaintel_farm_report_{datetime.now(timezone.utc).strftime('%Y%m%d')}.csv"}
     )

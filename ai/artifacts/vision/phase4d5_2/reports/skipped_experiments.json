@@ -1,0 +1,7 @@
+[
+  {
+    "experiment_id": "EXP_OPT_EFFNET_B2",
+    "architecture": "efficientnet_b2",
+    "reason": "Optional architecture skipped under CPU wall-clock resource budget: EfficientNet-B0 requires ~229s/epoch in Stage 2 under sandboxed CPU fallback (mps_available=False)."
+  }
+]

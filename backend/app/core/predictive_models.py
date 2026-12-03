@@ -11,6 +11,7 @@ import math
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, List, Optional
 import numpy as np
+from .water_chemistry import calculate_unionized_nh3 as chem_calculate_unionized_nh3
 
 class PondPredictiveEngine:
     """
@@ -21,17 +22,18 @@ class PondPredictiveEngine:
     HORIZONS = [3, 6, 12, 24, 72, 168]  # in hours (3h, 6h, 12h, 24h, 72h, 7d)
 
     @classmethod
-    def calculate_unionized_nh3(cls, tan_mg_l: float, ph: float, temp_c: float, salinity_ppt: float = 20.0) -> float:
+    def calculate_unionized_nh3(cls, tan_mg_l: Optional[float], ph: Optional[float], temp_c: Optional[float], salinity_ppt: Optional[float] = 20.0) -> Optional[float]:
         """
-        Emerson / Trussell (1975) & Johansson (1982) formulation for toxic unionized ammonia (NH3)
+        Authoritative Emerson (1975) & Bower & Bidwell (1978) formulation for toxic unionized ammonia (NH3)
         as a fraction of Total Ammonia Nitrogen (TAN).
+        Delegates to backend.app.core.water_chemistry.calculate_unionized_nh3.
         """
-        if tan_mg_l <= 0.0 or temp_c <= 0.0:
-            return 0.0
-        temp_k = temp_c + 273.15
-        pka = (2729.92 / temp_k) + 0.09018 + (0.000024 * salinity_ppt)
-        fraction = 1.0 / (10.0 ** (pka - ph) + 1.0)
-        return round(tan_mg_l * fraction, 4)
+        return chem_calculate_unionized_nh3(
+            tan_mg_l=tan_mg_l,
+            ph=ph,
+            temp_c=temp_c,
+            salinity_ppt=salinity_ppt if salinity_ppt is not None else 20.0
+        )
 
     @classmethod
     def calculate_do_saturation(cls, temp_c: float, salinity_ppt: float = 20.0) -> float:
@@ -48,13 +50,13 @@ class PondPredictiveEngine:
             + (1.243800e10 / (temp_k ** 3))
             - (8.621949e11 / (temp_k ** 4))
         )
-        # Salinity correction factor
+        # Salinity correction factor (salting-out effect reduces solubility with salinity)
         fs = salinity_ppt * (
             -0.017674
             + (10.754 / temp_k)
             - (2140.7 / (temp_k ** 2))
         )
-        sat = math.exp(ln_c_star - fs)
+        sat = math.exp(ln_c_star + fs)
         return round(sat, 2)
 
     @classmethod

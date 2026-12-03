@@ -23,7 +23,7 @@ export const STALE_WARNING_MS = 120 * 1000; // 2 minutes
 // Strict Edge Safety Interlocks (Authoritative enforcement resides on backend/edge)
 export const SAFETY_INTERLOCKS = {
   EMERGENCY_HYPOXIA_DO_MIN: 3.8, // mg/L — Aerators cannot be turned OFF below this!
-  FEEDING_LOCKOUT_DO_MIN: 4.0,   // mg/L — Feeders cannot dispense below this!
+  FEEDING_LOCKOUT_DO_MIN: 4.5,   // mg/L — Feeders cannot dispense below this! (Harmonized to 4.5 mg/L safety gate)
   CRITICAL_HIGH_TEMP_C: 34.0,    // °C — Feeding reduced
   CRITICAL_LOW_TEMP_C: 24.0,     // °C — Feeding reduced
   CRITICAL_HIGH_AMMONIA: 0.10,   // mg/L TAN — Feeding lockout

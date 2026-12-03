@@ -139,6 +139,9 @@ def test_api_ai_models_status_endpoint():
 
 def test_api_ai_disease_risk_evaluate_endpoint():
     """Verify POST /api/v1/ai/disease-risk/evaluate endpoint with pond telemetry auto-load."""
+    from app.core.security import create_access_token
+    token = create_access_token(data={"sub": "admin"})
+    headers = {"Authorization": f"Bearer {token}"}
     payload = {
         "pond_id": 1,
         "temperature_c": 24.8,
@@ -146,7 +149,7 @@ def test_api_ai_disease_risk_evaluate_endpoint():
         "mortality_count_24h": 30,
         "feeding_response": "ABNORMAL"
     }
-    res = client.post("/api/v1/ai/disease-risk/evaluate", json=payload)
+    res = client.post("/api/v1/ai/disease-risk/evaluate", json=payload, headers=headers)
     assert res.status_code == 200
     data = res.json()
     assert data["pond_id"] == 1

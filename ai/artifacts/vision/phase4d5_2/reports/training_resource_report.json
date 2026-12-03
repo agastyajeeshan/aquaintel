@@ -1,0 +1,46 @@
+{
+  "total_benchmark_wall_clock_seconds": 191.85,
+  "compute_device_info": {
+    "device": "cpu",
+    "mps_built": true,
+    "mps_available": false,
+    "cuda_available": false,
+    "fallback_reason": "torch.backends.mps.is_built() is True, but is_available() returned False (likely macOS sandbox GPU/IOAccelerator restriction); using safe CPU execution.",
+    "os": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "processor": "arm",
+    "cpu_count": 10,
+    "torch_version": "2.15.0"
+  },
+  "experiments_completed": 21,
+  "winner_experiment_id": "EXP_IMB2_GROUP_BALANCED",
+  "winner_val_macro_f1": 0.7712,
+  "multiseed_val_macro_f1s": [
+    0.7712,
+    0.7562,
+    0.7451
+  ],
+  "plots_generated": [
+    "best_candidate_training_curves.png",
+    "architecture_and_experiment_comparison.png",
+    "validation_confusion_matrix.png",
+    "per_class_metrics.png",
+    "source_by_class_distribution.png",
+    "calibration_confidence_and_risk_coverage.png",
+    "latency_and_model_size_comparison.png"
+  ],
+  "registry": {
+    "registry_db_path": "/Users/jeeshan/Documents/projects/aquaintel/ai/artifacts/vision/phase4d5_2/vision_experiment_registry.db",
+    "model_id": "AQUAINTEL-CV-DISEASE-RESEARCH-V1",
+    "model_version": "0.1.0-research",
+    "evaluation_id": "EV-CV-51D8CC6016",
+    "lifecycle_status": "EXPERIMENTAL",
+    "deployment_status": "OFFLINE",
+    "can_deploy_production": false,
+    "gate_reason": "Model 'AQUAINTEL-CV-DISEASE-RESEARCH-V1' version '0.1.0-research' is in 'EXPERIMENTAL' state (requires APPROVED)."
+  },
+  "inference_loader_smoke": {
+    "uncertainty_status": "RESEARCH_PREDICTION_AVAILABLE",
+    "top_raw_class": "BLACK_GILL"
+  }
+}

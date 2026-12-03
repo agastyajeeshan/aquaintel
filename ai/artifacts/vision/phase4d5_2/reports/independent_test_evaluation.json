@@ -1,0 +1,1134 @@
+{
+  "evaluation_protocol": "ONE_SHOT_FROZEN_TEST_EVALUATION",
+  "evaluated_at_utc": "2026-12-03T10:19:50.742465+00:00",
+  "model_bundle_dir": "/Users/jeeshan/Documents/projects/aquaintel/ai/artifacts/vision/phase4d5_2/models/aquaintel_cv_resnet18_v1",
+  "model_id": "AQUAINTEL-CV-DISEASE-RESEARCH-V1",
+  "model_version": "0.1.0-research",
+  "architecture": "resnet18",
+  "weights_sha256": "f85582db09b2659e67472a33c23ce0b1c7e6babef8d39673963404eb60311be5",
+  "preprocessing_config": {
+    "schema_version": "1.0.0",
+    "target_size": 224,
+    "resize_policy": "aspect_preserving_letterbox_pad",
+    "pad_rgb": [
+      114,
+      114,
+      114
+    ],
+    "normalization_mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "normalization_std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "roi_mode": "full_image",
+    "training_augmentation_mode": "conservative",
+    "validation_deterministic": true,
+    "hue_jitter": 0.0
+  },
+  "dataset_integrity": {
+    "dataset_version_id": "dsimg_v1_4e23027060c2",
+    "checksums_sha256_digest": "4e23027060c29e09ff3cf4ddf02d5bec7231915cbba97c38bbd435325686b5ab",
+    "test_samples_evaluated": 325,
+    "test_groups_evaluated": 197
+  },
+  "zero_tuning_after_test_guarantee": true,
+  "eval_batch_wall_clock_seconds": 7.058,
+  "test_metrics": {
+    "sample_count": 325,
+    "present_class_count": 5,
+    "accuracy": 0.8154,
+    "balanced_accuracy": 0.7549,
+    "macro_precision": 0.7919,
+    "macro_recall": 0.7549,
+    "macro_f1": 0.7655,
+    "weighted_f1": 0.8194,
+    "macro_ovr_roc_auc": 0.9618,
+    "macro_ovr_pr_auc": 0.8304,
+    "nll": 0.5136,
+    "brier_score": 0.2769,
+    "confusion_matrix": [
+      [
+        106,
+        5,
+        13,
+        0,
+        0
+      ],
+      [
+        1,
+        107,
+        4,
+        0,
+        10
+      ],
+      [
+        1,
+        6,
+        27,
+        0,
+        2
+      ],
+      [
+        0,
+        1,
+        1,
+        6,
+        0
+      ],
+      [
+        1,
+        11,
+        4,
+        0,
+        19
+      ]
+    ],
+    "class_names": [
+      "HEALTHY",
+      "WSSV",
+      "BLACK_GILL",
+      "YELLOW_HEAD_DISEASE",
+      "BLACK_GILL_AND_WSSV"
+    ],
+    "per_class": {
+      "HEALTHY": {
+        "precision": 0.9725,
+        "recall": 0.8548,
+        "f1": 0.9099,
+        "support": 124,
+        "tp": 106,
+        "recall_wilson_95ci": [
+          0.7822,
+          0.9062
+        ]
+      },
+      "WSSV": {
+        "precision": 0.8231,
+        "recall": 0.877,
+        "f1": 0.8492,
+        "support": 122,
+        "tp": 107,
+        "recall_wilson_95ci": [
+          0.807,
+          0.9241
+        ]
+      },
+      "BLACK_GILL": {
+        "precision": 0.551,
+        "recall": 0.75,
+        "f1": 0.6353,
+        "support": 36,
+        "tp": 27,
+        "recall_wilson_95ci": [
+          0.5893,
+          0.8625
+        ]
+      },
+      "YELLOW_HEAD_DISEASE": {
+        "precision": 1.0,
+        "recall": 0.75,
+        "f1": 0.8571,
+        "support": 8,
+        "tp": 6,
+        "recall_wilson_95ci": [
+          0.4093,
+          0.9285
+        ]
+      },
+      "BLACK_GILL_AND_WSSV": {
+        "precision": 0.6129,
+        "recall": 0.5429,
+        "f1": 0.5758,
+        "support": 35,
+        "tp": 19,
+        "recall_wilson_95ci": [
+          0.3819,
+          0.6953
+        ]
+      }
+    },
+    "roc_auc_ovr": {
+      "HEALTHY": 0.9825,
+      "WSSV": 0.9532,
+      "BLACK_GILL": 0.9287,
+      "YELLOW_HEAD_DISEASE": 0.9996,
+      "BLACK_GILL_AND_WSSV": 0.9449
+    },
+    "pr_auc_ovr": {
+      "HEALTHY": 0.9768,
+      "WSSV": 0.929,
+      "BLACK_GILL": 0.7057,
+      "YELLOW_HEAD_DISEASE": 0.9861,
+      "BLACK_GILL_AND_WSSV": 0.5545
+    }
+  },
+  "group_level_metrics": {
+    "group_count": 197,
+    "contradictory_groups_excluded": 0,
+    "aggregation_rule": "mean_predicted_probability_per_group",
+    "metrics": {
+      "sample_count": 197,
+      "present_class_count": 5,
+      "accuracy": 0.8782,
+      "balanced_accuracy": 0.7743,
+      "macro_precision": 0.8201,
+      "macro_recall": 0.7743,
+      "macro_f1": 0.7925,
+      "weighted_f1": 0.8792,
+      "macro_ovr_roc_auc": 0.9788,
+      "macro_ovr_pr_auc": 0.8533,
+      "nll": 0.3018,
+      "brier_score": 0.1735,
+      "confusion_matrix": [
+        [
+          71,
+          2,
+          4,
+          0,
+          0
+        ],
+        [
+          1,
+          78,
+          1,
+          0,
+          4
+        ],
+        [
+          0,
+          5,
+          11,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          1,
+          6,
+          0
+        ],
+        [
+          0,
+          4,
+          1,
+          0,
+          7
+        ]
+      ],
+      "class_names": [
+        "HEALTHY",
+        "WSSV",
+        "BLACK_GILL",
+        "YELLOW_HEAD_DISEASE",
+        "BLACK_GILL_AND_WSSV"
+      ],
+      "per_class": {
+        "HEALTHY": {
+          "precision": 0.9861,
+          "recall": 0.9221,
+          "f1": 0.953,
+          "support": 77,
+          "tp": 71,
+          "recall_wilson_95ci": [
+            0.8402,
+            0.9638
+          ]
+        },
+        "WSSV": {
+          "precision": 0.8667,
+          "recall": 0.9286,
+          "f1": 0.8966,
+          "support": 84,
+          "tp": 78,
+          "recall_wilson_95ci": [
+            0.8528,
+            0.9669
+          ]
+        },
+        "BLACK_GILL": {
+          "precision": 0.6111,
+          "recall": 0.6875,
+          "f1": 0.6471,
+          "support": 16,
+          "tp": 11,
+          "recall_wilson_95ci": [
+            0.444,
+            0.8584
+          ]
+        },
+        "YELLOW_HEAD_DISEASE": {
+          "precision": 1.0,
+          "recall": 0.75,
+          "f1": 0.8571,
+          "support": 8,
+          "tp": 6,
+          "recall_wilson_95ci": [
+            0.4093,
+            0.9285
+          ]
+        },
+        "BLACK_GILL_AND_WSSV": {
+          "precision": 0.6364,
+          "recall": 0.5833,
+          "f1": 0.6087,
+          "support": 12,
+          "tp": 7,
+          "recall_wilson_95ci": [
+            0.3195,
+            0.8067
+          ]
+        }
+      },
+      "roc_auc_ovr": {
+        "HEALTHY": 0.9964,
+        "WSSV": 0.9798,
+        "BLACK_GILL": 0.9448,
+        "YELLOW_HEAD_DISEASE": 0.9993,
+        "BLACK_GILL_AND_WSSV": 0.9739
+      },
+      "pr_auc_ovr": {
+        "HEALTHY": 0.9949,
+        "WSSV": 0.9735,
+        "BLACK_GILL": 0.7097,
+        "YELLOW_HEAD_DISEASE": 0.9861,
+        "BLACK_GILL_AND_WSSV": 0.6024
+      }
+    },
+    "bootstrap_95ci": {
+      "n_bootstrap": 300,
+      "accuracy_ci": [
+        0.8298,
+        0.9239
+      ],
+      "macro_f1_ci": [
+        0.6833,
+        0.8561
+      ]
+    }
+  },
+  "stratified_subevaluations": {
+    "by_source": {
+      "ShrimpDiseaseImageBD_v3": {
+        "sample_count": 175,
+        "present_class_count": 4,
+        "accuracy": 0.7029,
+        "balanced_accuracy": 0.7104,
+        "macro_precision": 0.6975,
+        "macro_recall": 0.7104,
+        "macro_f1": 0.6897,
+        "weighted_f1": 0.7063,
+        "macro_ovr_roc_auc": 0.909,
+        "macro_ovr_pr_auc": 0.7388,
+        "nll": 0.8151,
+        "brier_score": 0.4443,
+        "confusion_matrix": [
+          [
+            43,
+            5,
+            13,
+            0,
+            0
+          ],
+          [
+            1,
+            34,
+            4,
+            0,
+            10
+          ],
+          [
+            1,
+            0,
+            27,
+            0,
+            2
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            11,
+            4,
+            0,
+            19
+          ]
+        ],
+        "class_names": [
+          "HEALTHY",
+          "WSSV",
+          "BLACK_GILL",
+          "YELLOW_HEAD_DISEASE",
+          "BLACK_GILL_AND_WSSV"
+        ],
+        "per_class": {
+          "HEALTHY": {
+            "precision": 0.9348,
+            "recall": 0.7049,
+            "f1": 0.8037,
+            "support": 61,
+            "tp": 43,
+            "recall_wilson_95ci": [
+              0.5811,
+              0.8045
+            ]
+          },
+          "WSSV": {
+            "precision": 0.68,
+            "recall": 0.6939,
+            "f1": 0.6869,
+            "support": 49,
+            "tp": 34,
+            "recall_wilson_95ci": [
+              0.5547,
+              0.8048
+            ]
+          },
+          "BLACK_GILL": {
+            "precision": 0.5625,
+            "recall": 0.9,
+            "f1": 0.6923,
+            "support": 30,
+            "tp": 27,
+            "recall_wilson_95ci": [
+              0.7438,
+              0.9654
+            ]
+          },
+          "YELLOW_HEAD_DISEASE": {
+            "precision": null,
+            "recall": null,
+            "f1": null,
+            "support": 0,
+            "tp": 0,
+            "recall_wilson_95ci": null
+          },
+          "BLACK_GILL_AND_WSSV": {
+            "precision": 0.6129,
+            "recall": 0.5429,
+            "f1": 0.5758,
+            "support": 35,
+            "tp": 19,
+            "recall_wilson_95ci": [
+              0.3819,
+              0.6953
+            ]
+          }
+        },
+        "roc_auc_ovr": {
+          "HEALTHY": 0.9383,
+          "WSSV": 0.8735,
+          "BLACK_GILL": 0.937,
+          "YELLOW_HEAD_DISEASE": null,
+          "BLACK_GILL_AND_WSSV": 0.8871
+        },
+        "pr_auc_ovr": {
+          "HEALTHY": 0.9148,
+          "WSSV": 0.7073,
+          "BLACK_GILL": 0.778,
+          "YELLOW_HEAD_DISEASE": null,
+          "BLACK_GILL_AND_WSSV": 0.5551
+        }
+      },
+      "TigerShrimpBD_v1": {
+        "sample_count": 150,
+        "present_class_count": 4,
+        "accuracy": 0.9467,
+        "balanced_accuracy": 0.6875,
+        "macro_precision": 0.7281,
+        "macro_recall": 0.6875,
+        "macro_f1": 0.7028,
+        "weighted_f1": 0.9301,
+        "macro_ovr_roc_auc": 0.9787,
+        "macro_ovr_pr_auc": 0.8451,
+        "nll": 0.1618,
+        "brier_score": 0.0817,
+        "confusion_matrix": [
+          [
+            63,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            73,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            6,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            1,
+            6,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "class_names": [
+          "HEALTHY",
+          "WSSV",
+          "BLACK_GILL",
+          "YELLOW_HEAD_DISEASE",
+          "BLACK_GILL_AND_WSSV"
+        ],
+        "per_class": {
+          "HEALTHY": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 63,
+            "tp": 63,
+            "recall_wilson_95ci": [
+              0.9425,
+              1.0
+            ]
+          },
+          "WSSV": {
+            "precision": 0.9125,
+            "recall": 1.0,
+            "f1": 0.9542,
+            "support": 73,
+            "tp": 73,
+            "recall_wilson_95ci": [
+              0.95,
+              1.0
+            ]
+          },
+          "BLACK_GILL": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 6,
+            "tp": 0,
+            "recall_wilson_95ci": [
+              0.0,
+              0.3903
+            ]
+          },
+          "YELLOW_HEAD_DISEASE": {
+            "precision": 1.0,
+            "recall": 0.75,
+            "f1": 0.8571,
+            "support": 8,
+            "tp": 6,
+            "recall_wilson_95ci": [
+              0.4093,
+              0.9285
+            ]
+          },
+          "BLACK_GILL_AND_WSSV": {
+            "precision": null,
+            "recall": null,
+            "f1": null,
+            "support": 0,
+            "tp": 0,
+            "recall_wilson_95ci": null
+          }
+        },
+        "roc_auc_ovr": {
+          "HEALTHY": 1.0,
+          "WSSV": 0.9911,
+          "BLACK_GILL": 0.9248,
+          "YELLOW_HEAD_DISEASE": 0.9991,
+          "BLACK_GILL_AND_WSSV": null
+        },
+        "pr_auc_ovr": {
+          "HEALTHY": 1.0,
+          "WSSV": 0.9898,
+          "BLACK_GILL": 0.4045,
+          "YELLOW_HEAD_DISEASE": 0.9861,
+          "BLACK_GILL_AND_WSSV": null
+        }
+      }
+    },
+    "by_species": {
+      "PENAEUS_MONODON": {
+        "sample_count": 150,
+        "present_class_count": 4,
+        "accuracy": 0.9467,
+        "balanced_accuracy": 0.6875,
+        "macro_precision": 0.7281,
+        "macro_recall": 0.6875,
+        "macro_f1": 0.7028,
+        "weighted_f1": 0.9301,
+        "macro_ovr_roc_auc": 0.9787,
+        "macro_ovr_pr_auc": 0.8451,
+        "nll": 0.1618,
+        "brier_score": 0.0817,
+        "confusion_matrix": [
+          [
+            63,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            73,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            6,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            1,
+            6,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "class_names": [
+          "HEALTHY",
+          "WSSV",
+          "BLACK_GILL",
+          "YELLOW_HEAD_DISEASE",
+          "BLACK_GILL_AND_WSSV"
+        ],
+        "per_class": {
+          "HEALTHY": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 63,
+            "tp": 63,
+            "recall_wilson_95ci": [
+              0.9425,
+              1.0
+            ]
+          },
+          "WSSV": {
+            "precision": 0.9125,
+            "recall": 1.0,
+            "f1": 0.9542,
+            "support": 73,
+            "tp": 73,
+            "recall_wilson_95ci": [
+              0.95,
+              1.0
+            ]
+          },
+          "BLACK_GILL": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 6,
+            "tp": 0,
+            "recall_wilson_95ci": [
+              0.0,
+              0.3903
+            ]
+          },
+          "YELLOW_HEAD_DISEASE": {
+            "precision": 1.0,
+            "recall": 0.75,
+            "f1": 0.8571,
+            "support": 8,
+            "tp": 6,
+            "recall_wilson_95ci": [
+              0.4093,
+              0.9285
+            ]
+          },
+          "BLACK_GILL_AND_WSSV": {
+            "precision": null,
+            "recall": null,
+            "f1": null,
+            "support": 0,
+            "tp": 0,
+            "recall_wilson_95ci": null
+          }
+        },
+        "roc_auc_ovr": {
+          "HEALTHY": 1.0,
+          "WSSV": 0.9911,
+          "BLACK_GILL": 0.9248,
+          "YELLOW_HEAD_DISEASE": 0.9991,
+          "BLACK_GILL_AND_WSSV": null
+        },
+        "pr_auc_ovr": {
+          "HEALTHY": 1.0,
+          "WSSV": 0.9898,
+          "BLACK_GILL": 0.4045,
+          "YELLOW_HEAD_DISEASE": 0.9861,
+          "BLACK_GILL_AND_WSSV": null
+        }
+      },
+      "UNKNOWN_SPECIES": {
+        "sample_count": 175,
+        "present_class_count": 4,
+        "accuracy": 0.7029,
+        "balanced_accuracy": 0.7104,
+        "macro_precision": 0.6975,
+        "macro_recall": 0.7104,
+        "macro_f1": 0.6897,
+        "weighted_f1": 0.7063,
+        "macro_ovr_roc_auc": 0.909,
+        "macro_ovr_pr_auc": 0.7388,
+        "nll": 0.8151,
+        "brier_score": 0.4443,
+        "confusion_matrix": [
+          [
+            43,
+            5,
+            13,
+            0,
+            0
+          ],
+          [
+            1,
+            34,
+            4,
+            0,
+            10
+          ],
+          [
+            1,
+            0,
+            27,
+            0,
+            2
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            11,
+            4,
+            0,
+            19
+          ]
+        ],
+        "class_names": [
+          "HEALTHY",
+          "WSSV",
+          "BLACK_GILL",
+          "YELLOW_HEAD_DISEASE",
+          "BLACK_GILL_AND_WSSV"
+        ],
+        "per_class": {
+          "HEALTHY": {
+            "precision": 0.9348,
+            "recall": 0.7049,
+            "f1": 0.8037,
+            "support": 61,
+            "tp": 43,
+            "recall_wilson_95ci": [
+              0.5811,
+              0.8045
+            ]
+          },
+          "WSSV": {
+            "precision": 0.68,
+            "recall": 0.6939,
+            "f1": 0.6869,
+            "support": 49,
+            "tp": 34,
+            "recall_wilson_95ci": [
+              0.5547,
+              0.8048
+            ]
+          },
+          "BLACK_GILL": {
+            "precision": 0.5625,
+            "recall": 0.9,
+            "f1": 0.6923,
+            "support": 30,
+            "tp": 27,
+            "recall_wilson_95ci": [
+              0.7438,
+              0.9654
+            ]
+          },
+          "YELLOW_HEAD_DISEASE": {
+            "precision": null,
+            "recall": null,
+            "f1": null,
+            "support": 0,
+            "tp": 0,
+            "recall_wilson_95ci": null
+          },
+          "BLACK_GILL_AND_WSSV": {
+            "precision": 0.6129,
+            "recall": 0.5429,
+            "f1": 0.5758,
+            "support": 35,
+            "tp": 19,
+            "recall_wilson_95ci": [
+              0.3819,
+              0.6953
+            ]
+          }
+        },
+        "roc_auc_ovr": {
+          "HEALTHY": 0.9383,
+          "WSSV": 0.8735,
+          "BLACK_GILL": 0.937,
+          "YELLOW_HEAD_DISEASE": null,
+          "BLACK_GILL_AND_WSSV": 0.8871
+        },
+        "pr_auc_ovr": {
+          "HEALTHY": 0.9148,
+          "WSSV": 0.7073,
+          "BLACK_GILL": 0.778,
+          "YELLOW_HEAD_DISEASE": null,
+          "BLACK_GILL_AND_WSSV": 0.5551
+        }
+      }
+    },
+    "target_species_status": {
+      "Litopenaeus vannamei": "INSUFFICIENT_TARGET_SPECIES_EVIDENCE (0 verified validation/training images)"
+    },
+    "compatible_shared_classes": {
+      "sample_count": 282,
+      "present_class_count": 3,
+      "accuracy": 0.8511,
+      "balanced_accuracy": 0.8273,
+      "macro_precision": 0.834,
+      "macro_recall": 0.8273,
+      "macro_f1": 0.8268,
+      "weighted_f1": 0.8737,
+      "macro_ovr_roc_auc": 0.9613,
+      "macro_ovr_pr_auc": 0.8876,
+      "nll": 0.4425,
+      "brier_score": 0.2367,
+      "confusion_matrix": [
+        [
+          106,
+          5,
+          13,
+          0,
+          0
+        ],
+        [
+          1,
+          107,
+          4,
+          0,
+          10
+        ],
+        [
+          1,
+          6,
+          27,
+          0,
+          2
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "class_names": [
+        "HEALTHY",
+        "WSSV",
+        "BLACK_GILL",
+        "YELLOW_HEAD_DISEASE",
+        "BLACK_GILL_AND_WSSV"
+      ],
+      "per_class": {
+        "HEALTHY": {
+          "precision": 0.9815,
+          "recall": 0.8548,
+          "f1": 0.9138,
+          "support": 124,
+          "tp": 106,
+          "recall_wilson_95ci": [
+            0.7822,
+            0.9062
+          ]
+        },
+        "WSSV": {
+          "precision": 0.9068,
+          "recall": 0.877,
+          "f1": 0.8917,
+          "support": 122,
+          "tp": 107,
+          "recall_wilson_95ci": [
+            0.807,
+            0.9241
+          ]
+        },
+        "BLACK_GILL": {
+          "precision": 0.6136,
+          "recall": 0.75,
+          "f1": 0.675,
+          "support": 36,
+          "tp": 27,
+          "recall_wilson_95ci": [
+            0.5893,
+            0.8625
+          ]
+        },
+        "YELLOW_HEAD_DISEASE": {
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "support": 0,
+          "tp": 0,
+          "recall_wilson_95ci": null
+        },
+        "BLACK_GILL_AND_WSSV": {
+          "precision": 0.0,
+          "recall": null,
+          "f1": null,
+          "support": 0,
+          "tp": 0,
+          "recall_wilson_95ci": null
+        }
+      },
+      "roc_auc_ovr": {
+        "HEALTHY": 0.9822,
+        "WSSV": 0.9684,
+        "BLACK_GILL": 0.9333,
+        "YELLOW_HEAD_DISEASE": null,
+        "BLACK_GILL_AND_WSSV": null
+      },
+      "pr_auc_ovr": {
+        "HEALTHY": 0.9804,
+        "WSSV": 0.9565,
+        "BLACK_GILL": 0.7259,
+        "YELLOW_HEAD_DISEASE": null,
+        "BLACK_GILL_AND_WSSV": null
+      }
+    }
+  },
+  "calibration_diagnostics": {
+    "calibration_status": "UNCALIBRATED_EXPERIMENTAL_PROBABILITIES",
+    "calibration_note": "Model logits reflect uncalibrated softmax outputs; validation split cannot be reused to claim independent temperature-scaled clinical calibration (minority YHD n=8).",
+    "n_bins": 10,
+    "expected_calibration_error": 0.0786,
+    "mean_confidence_correct": 0.913,
+    "mean_confidence_incorrect": 0.7441,
+    "reliability_bins": [
+      {
+        "bin_low": 0.0,
+        "bin_high": 0.1,
+        "count": 0,
+        "mean_confidence": null,
+        "empirical_accuracy": null,
+        "gap": null
+      },
+      {
+        "bin_low": 0.1,
+        "bin_high": 0.2,
+        "count": 0,
+        "mean_confidence": null,
+        "empirical_accuracy": null,
+        "gap": null
+      },
+      {
+        "bin_low": 0.2,
+        "bin_high": 0.3,
+        "count": 0,
+        "mean_confidence": null,
+        "empirical_accuracy": null,
+        "gap": null
+      },
+      {
+        "bin_low": 0.3,
+        "bin_high": 0.4,
+        "count": 1,
+        "mean_confidence": 0.3994,
+        "empirical_accuracy": 0.0,
+        "gap": 0.3994
+      },
+      {
+        "bin_low": 0.4,
+        "bin_high": 0.5,
+        "count": 13,
+        "mean_confidence": 0.4629,
+        "empirical_accuracy": 0.6154,
+        "gap": 0.1525
+      },
+      {
+        "bin_low": 0.5,
+        "bin_high": 0.6,
+        "count": 15,
+        "mean_confidence": 0.5449,
+        "empirical_accuracy": 0.5333,
+        "gap": 0.0116
+      },
+      {
+        "bin_low": 0.6,
+        "bin_high": 0.7,
+        "count": 19,
+        "mean_confidence": 0.6474,
+        "empirical_accuracy": 0.5789,
+        "gap": 0.0684
+      },
+      {
+        "bin_low": 0.7,
+        "bin_high": 0.8,
+        "count": 33,
+        "mean_confidence": 0.7479,
+        "empirical_accuracy": 0.5152,
+        "gap": 0.2327
+      },
+      {
+        "bin_low": 0.8,
+        "bin_high": 0.9,
+        "count": 37,
+        "mean_confidence": 0.8486,
+        "empirical_accuracy": 0.7027,
+        "gap": 0.1459
+      },
+      {
+        "bin_low": 0.9,
+        "bin_high": 1.0,
+        "count": 207,
+        "mean_confidence": 0.9837,
+        "empirical_accuracy": 0.942,
+        "gap": 0.0416
+      }
+    ]
+  },
+  "risk_coverage": [
+    {
+      "confidence_threshold": 0.0,
+      "accepted_count": 325,
+      "coverage": 1.0,
+      "selective_accuracy": 0.8154,
+      "selective_risk_error": 0.1846
+    },
+    {
+      "confidence_threshold": 0.4,
+      "accepted_count": 324,
+      "coverage": 0.9969,
+      "selective_accuracy": 0.8179,
+      "selective_risk_error": 0.1821
+    },
+    {
+      "confidence_threshold": 0.5,
+      "accepted_count": 311,
+      "coverage": 0.9569,
+      "selective_accuracy": 0.8264,
+      "selective_risk_error": 0.1736
+    },
+    {
+      "confidence_threshold": 0.6,
+      "accepted_count": 296,
+      "coverage": 0.9108,
+      "selective_accuracy": 0.8412,
+      "selective_risk_error": 0.1588
+    },
+    {
+      "confidence_threshold": 0.7,
+      "accepted_count": 277,
+      "coverage": 0.8523,
+      "selective_accuracy": 0.8592,
+      "selective_risk_error": 0.1408
+    },
+    {
+      "confidence_threshold": 0.8,
+      "accepted_count": 244,
+      "coverage": 0.7508,
+      "selective_accuracy": 0.9057,
+      "selective_risk_error": 0.0943
+    },
+    {
+      "confidence_threshold": 0.9,
+      "accepted_count": 207,
+      "coverage": 0.6369,
+      "selective_accuracy": 0.942,
+      "selective_risk_error": 0.058
+    }
+  ],
+  "uncertainty_status_counts": {
+    "RESEARCH_PREDICTION_AVAILABLE": 296,
+    "LOW_CONFIDENCE": 20,
+    "UNKNOWN_OR_UNCERTAIN": 9
+  },
+  "latency_cpu": {
+    "device": "cpu",
+    "input_size": 224,
+    "batches": {
+      "batch_1": {
+        "median_ms": 7.842,
+        "p95_ms": 8.226,
+        "mean_ms": 7.851,
+        "throughput_imgs_per_sec": 127.51
+      },
+      "batch_16": {
+        "median_ms": 234.128,
+        "p95_ms": 275.506,
+        "mean_ms": 242.079,
+        "throughput_imgs_per_sec": 68.34
+      }
+    }
+  },
+  "validation_vs_test_comparison": {
+    "validation_accuracy": 0.8215,
+    "test_accuracy": 0.8154,
+    "validation_macro_f1": 0.7712,
+    "test_macro_f1": 0.7655,
+    "validation_balanced_accuracy": 0.7858,
+    "test_balanced_accuracy": 0.7549
+  },
+  "artifacts_written": {
+    "report_json": "/Users/jeeshan/Documents/projects/aquaintel/ai/artifacts/vision/phase4d5_2/reports/independent_test_evaluation.json",
+    "predictions_csv": "/Users/jeeshan/Documents/projects/aquaintel/ai/artifacts/vision/phase4d5_2/predictions/test_predictions.csv",
+    "confusion_matrix_png": "/Users/jeeshan/Documents/projects/aquaintel/ai/artifacts/vision/phase4d5_2/plots/test_confusion_matrix.png"
+  },
+  "governance_classifications": [
+    "RESEARCH_PROTOTYPE",
+    "NON_CLINICAL",
+    "TARGET_SPECIES_UNVALIDATED",
+    "PRODUCTION_DEPLOYMENT_BLOCKED"
+  ]
+}

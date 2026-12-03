@@ -5,7 +5,11 @@ from .models import (
     DeviceCommand, AuditLog, IngestedTelemetry,
     WeatherObservation, WeatherForecast, ClimateAdaptationEvent, PondForecastRecord,
     AutomationSafetyConfig, AutonomousDecisionEvent, AutonomousActionRecord, NotificationLog,
-    FarmGateway, EdgeSyncBatch, RemoteCommandRecord, EdgeTelemetryBuffer, DevicePushToken
+    FarmGateway, EdgeSyncBatch, RemoteCommandRecord, EdgeTelemetryBuffer, DevicePushToken,
+    PredictionRecord, PredictionObservationMatch, ModelDriftLog, ModelMonitoringSnapshot,
+    DatasetVersionRecord, DatasetQualityReportRecord, VerifiedFeedbackRecord,
+    ActiveLearningCandidateRecord, TrainingJobRecord, TrainingTrialRecord,
+    ModelEvaluationRecord, ModelArtifactRecord, ModelApprovalRecord, ModelPromotionRecord
 )
 
 __all__ = [
@@ -15,6 +19,10 @@ __all__ = [
     "DeviceCommand", "AuditLog", "IngestedTelemetry",
     "WeatherObservation", "WeatherForecast", "ClimateAdaptationEvent", "PondForecastRecord",
     "AutomationSafetyConfig", "AutonomousDecisionEvent", "AutonomousActionRecord", "NotificationLog",
-    "FarmGateway", "EdgeSyncBatch", "RemoteCommandRecord", "EdgeTelemetryBuffer", "DevicePushToken"
+    "FarmGateway", "EdgeSyncBatch", "RemoteCommandRecord", "EdgeTelemetryBuffer", "DevicePushToken",
+    "PredictionRecord", "PredictionObservationMatch", "ModelDriftLog", "ModelMonitoringSnapshot",
+    "DatasetVersionRecord", "DatasetQualityReportRecord", "VerifiedFeedbackRecord",
+    "ActiveLearningCandidateRecord", "TrainingJobRecord", "TrainingTrialRecord",
+    "ModelEvaluationRecord", "ModelArtifactRecord", "ModelApprovalRecord", "ModelPromotionRecord"
 ]
 

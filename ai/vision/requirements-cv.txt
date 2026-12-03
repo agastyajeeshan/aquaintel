@@ -1,0 +1,14 @@
+# AquaIntel Phase 4D.5.2 — Compatible Optional Computer Vision Research Dependencies
+# Strictly additive to AquaIntel backend environment (no backend package upgrades).
+torch==2.15.0
+torchvision==0.29.2
+matplotlib==3.11.2
+safetensors==0.8.0
+# Shared pinned scientific & backend packages verified compatible:
+numpy==2.5.4
+pandas==3.1.0
+pillow==13.0.0
+scipy==1.18.1
+scikit-learn==1.9.1
+opencv-python==5.0.0
+sqlalchemy==2.1.6

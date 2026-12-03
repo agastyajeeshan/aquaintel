@@ -89,9 +89,12 @@ export const WaterQuality: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-[#EEF2EF] text-[#172820] font-medium">
               {ponds.map((p) => {
-                const isCritDO = p.water_quality.do < 3.8;
-                const isWarnDO = p.water_quality.do < 4.8;
-                const isHighAmm = p.water_quality.ammonia > 0.10;
+                const wq = p?.water_quality;
+                const doVal = wq?.do;
+                const ammVal = wq?.ammonia;
+                const isCritDO = typeof doVal === "number" && doVal < 3.8;
+                const isWarnDO = typeof doVal === "number" && doVal < 4.8;
+                const isHighAmm = typeof ammVal === "number" && ammVal > 0.10;
 
                 return (
                   <tr
@@ -121,25 +124,25 @@ export const WaterQuality: React.FC = () => {
                           isCritDO ? "text-[#C84040]" : isWarnDO ? "text-[#B7791F]" : "text-[#172820]"
                         }`}
                       >
-                        {p.water_quality.do}
+                        {doVal ?? "--"}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 font-bold text-[#172820] tabular-nums">
-                      {p.water_quality.temperature}
+                      {wq?.temperature ?? "--"}
                     </td>
                     <td className="py-3.5 px-4 font-bold text-[#172820] tabular-nums">
-                      {p.water_quality.ph}
+                      {wq?.ph ?? "--"}
                     </td>
                     <td className="py-3.5 px-4 tabular-nums">
                       <span className={`font-bold ${isHighAmm ? "text-[#C84040]" : "text-[#172820]"}`}>
-                        {p.water_quality.ammonia}
+                        {ammVal ?? "--"}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 font-bold text-[#172820] tabular-nums">
-                      {p.water_quality.salinity}
+                      {wq?.salinity ?? "--"}
                     </td>
                     <td className="py-3.5 px-4 font-bold text-[#172820] tabular-nums">
-                      {p.water_quality.turbidity}
+                      {wq?.turbidity ?? "--"}
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <span className="text-[#247653] font-bold hover:underline">

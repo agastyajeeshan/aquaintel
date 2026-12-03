@@ -61,7 +61,9 @@ export const ForecastBandChart: React.FC<ForecastBandChartProps> = ({
     paddingTop + innerHeight - ((val - minY) / (maxY - minY)) * innerHeight;
 
   const getX = (idx: number) =>
-    paddingLeft + (idx / (allPoints.length - 1)) * innerWidth;
+    allPoints.length > 1
+      ? paddingLeft + (idx / (allPoints.length - 1)) * innerWidth
+      : paddingLeft + innerWidth / 2;
 
   // Build confidence interval polygon (upper forward, lower backward)
   const upperCoords = allPoints.map((p, i) => `${getX(i)},${getY(p.upper)}`);

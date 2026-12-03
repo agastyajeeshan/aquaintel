@@ -107,6 +107,15 @@ def test_scenario_cold_snap():
 
 def test_emergency_hypoxia_priority_override():
     """Scenario: In Pond 1 (DO < 3.2 mg/L), hypoxia emergency override locks out feeding regardless of weather."""
+    db = SessionLocal()
+    try:
+        s = db.query(Sensor).filter(Sensor.pond_id == 1, Sensor.sensor_type == "do").first()
+        if s:
+            s.current_value = 2.8
+            db.commit()
+    finally:
+        db.close()
+
     weather_service.set_scenario_override("HOT_AFTERNOON")
     res = client.get("/api/v1/climate/ponds/1/analysis")
     assert res.status_code == 200

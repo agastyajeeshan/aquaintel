@@ -4,14 +4,47 @@
   "type": "object",
   "required": ["schema_version", "command_id", "device_id", "action", "issued_at", "expires_at", "mode"],
   "properties": {
-    "schema_version": { "type": "string", "enum": ["1.0"] },
+    "schema_version": { "type": "string", "enum": ["1.0", "2.0"] },
+    "policy_version": { "type": "string" },
     "command_id": { "type": "string" },
-    "device_id": { "type": "string" },
-    "action": { "type": "string", "enum": ["SET_STATE", "DISPENSE", "SET_MODE", "CALIBRATE", "RESTART"] },
-    "target_state": { "type": "string", "enum": ["ON", "OFF"] },
+    "seq": { "type": "integer", "minimum": 1 },
+    "device_id": { "type": "string", "description": "Unique target device identifier. Broadcast addresses (such as 'ALL') are unsupported and strictly rejected." },
+    "pond_id": { "type": "integer" },
+    "equipment_type": { "type": "string", "enum": ["AERATOR", "BACKUP_AERATOR", "FEEDER", "UNKNOWN"] },
+    "equipment_code": { "type": "string" },
+    "action": { "type": "string", "enum": ["SET_STATE", "START", "STOP", "BOOST", "CASCADE", "DISPENSE", "FEED", "SUSPEND", "LOCKOUT", "SET_MODE", "CALIBRATE", "RESTART"] },
+    "target_state": { "type": "string", "enum": ["ON", "OFF", "RUNNING", "STANDBY", "LOCKED"] },
+    "amount_kg": { "type": "number", "minimum": 0.0, "maximum": 50.0 },
     "issued_at": { "type": "string", "format": "date-time" },
     "expires_at": { "type": "string", "format": "date-time" },
+    "ttl_seconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
     "reason": { "type": "string" },
-    "mode": { "type": "string", "enum": ["AUTO", "MANUAL", "EMERGENCY"] }
+    "mode": { "type": "string", "enum": ["AUTO", "MANUAL", "EMERGENCY"] },
+    "nonce": { "type": "string", "description": "12-byte (96-bit) hex-encoded nonce: 4-byte deterministic SHA-256 slice of device_id + 8-byte monotonic counter." },
+    "auth_tag": { "type": "string", "description": "16-byte (128-bit) hex-encoded authentication tag for RFC 3610 AES-128-CCM." },
+    "ciphertext": { "type": "string", "description": "Hex-encoded AES-128-CCM ciphertext containing parameters and encapsulated water quality assertion." },
+    "water_quality_assertion": {
+      "type": "object",
+      "properties": {
+        "assertion_seq": { "type": "integer" },
+        "measurement_timestamp": { "type": "string" },
+        "farm_id": { "type": "string" },
+        "pond_id": { "type": "integer" },
+        "device_id": { "type": "string" },
+        "source_id": { "type": "string" },
+        "tan_mg_l": { "type": "number" },
+        "tan_unit": { "type": "string" },
+        "temperature_c": { "type": "number" },
+        "temperature_unit": { "type": "string" },
+        "salinity_ppt": { "type": "number" },
+        "salinity_unit": { "type": "string" },
+        "ph": { "type": "number" },
+        "calculated_nh3_n_mg_l": { "type": "number" },
+        "nh3_unit": { "type": "string" },
+        "calculation_method": { "type": "string" },
+        "policy_version": { "type": "string" },
+        "is_simulated": { "type": "boolean" }
+      }
+    }
   }
 }

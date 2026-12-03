@@ -188,7 +188,7 @@ export default function FeedingScreen() {
                 title="Dispensed Today"
                 value={summary.today_feed_kg}
                 unit="kg"
-                subtitle="Across 10 ponds"
+                subtitle={`Across ${feedingData?.feeders?.length ?? 0} feeders`}
                 status="NORMAL"
                 style={styles.kpiItem}
               />

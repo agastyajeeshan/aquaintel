@@ -213,7 +213,7 @@ class ClimateAdaptationEngine:
                     "unionized_ammonia_nh3_mg_l": nh3_toxic,
                     "do_saturation_ceiling_mg_l": do_saturation,
                     "do_saturation_percentage": do_saturation_pct,
-                    "formula_used": "Emerson/Trussell (NH3) & Benson/Krause (DO Saturation)"
+                    "formula_used": "Emerson (1975) / Bower & Bidwell (1978) (NH3) & Benson/Krause (DO Saturation)"
                 }
             },
             "atmospheric_context": {

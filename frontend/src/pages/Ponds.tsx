@@ -142,13 +142,13 @@ export const Ponds: React.FC = () => {
                 <div>
                   <span className="text-[#68776F] font-medium block text-[11px]">Est. Biomass</span>
                   <span className="text-sm font-extrabold text-[#172820] tabular-nums">
-                    {p.estimated_biomass_kg.toLocaleString()} kg
+                    {p.estimated_biomass_kg?.toLocaleString?.() ?? "--"} kg
                   </span>
                 </div>
                 <div>
                   <span className="text-[#68776F] font-medium block text-[11px]">Survival Rate</span>
                   <span className="text-sm font-extrabold text-[#21845A] tabular-nums">
-                    {p.survival_rate_pct}%
+                    {p.survival_rate_pct ?? "--"}%
                   </span>
                 </div>
               </div>
@@ -164,14 +164,14 @@ export const Ponds: React.FC = () => {
                     <span className="text-[10px] text-[#68776F] block font-medium">DO</span>
                     <span
                       className={`text-sm font-extrabold tabular-nums ${
-                        p.water_quality.do < 3.8
+                        typeof p.water_quality?.do === "number" && p.water_quality.do < 3.8
                           ? "text-[#C84040]"
-                          : p.water_quality.do < 4.8
+                          : typeof p.water_quality?.do === "number" && p.water_quality.do < 4.8
                           ? "text-[#B7791F]"
                           : "text-[#172820]"
                       }`}
                     >
-                      {p.water_quality.do} <span className="text-[10px] font-normal text-[#68776F]">mg/L</span>
+                      {p.water_quality?.do ?? "--"} <span className="text-[10px] font-normal text-[#68776F]">mg/L</span>
                     </span>
                   </div>
 
@@ -179,7 +179,7 @@ export const Ponds: React.FC = () => {
                   <div className="p-2 rounded-xl border border-[#E3EAE5] bg-white">
                     <span className="text-[10px] text-[#68776F] block font-medium">TEMP</span>
                     <span className="text-sm font-bold text-[#172820] tabular-nums">
-                      {p.water_quality.temperature} <span className="text-[10px] font-normal text-[#68776F]">°C</span>
+                      {p.water_quality?.temperature ?? "--"} <span className="text-[10px] font-normal text-[#68776F]">°C</span>
                     </span>
                   </div>
 
@@ -187,7 +187,7 @@ export const Ponds: React.FC = () => {
                   <div className="p-2 rounded-xl border border-[#E3EAE5] bg-white">
                     <span className="text-[10px] text-[#68776F] block font-medium">pH</span>
                     <span className="text-sm font-bold text-[#172820] tabular-nums">
-                      {p.water_quality.ph}
+                      {p.water_quality?.ph ?? "--"}
                     </span>
                   </div>
 
@@ -196,10 +196,10 @@ export const Ponds: React.FC = () => {
                     <span className="text-[10px] text-[#68776F] block font-medium">TAN / NH₃</span>
                     <span
                       className={`text-sm font-bold tabular-nums ${
-                        p.water_quality.ammonia > 0.10 ? "text-[#C84040] font-black" : "text-[#172820]"
+                        typeof p.water_quality?.ammonia === "number" && p.water_quality.ammonia > 0.10 ? "text-[#C84040] font-black" : "text-[#172820]"
                       }`}
                     >
-                      {p.water_quality.ammonia} <span className="text-[10px] font-normal text-[#68776F]">mg/L</span>
+                      {p.water_quality?.ammonia ?? "--"} <span className="text-[10px] font-normal text-[#68776F]">mg/L</span>
                     </span>
                   </div>
 
@@ -207,7 +207,7 @@ export const Ponds: React.FC = () => {
                   <div className="p-2 rounded-xl border border-[#E3EAE5] bg-white">
                     <span className="text-[10px] text-[#68776F] block font-medium">SALINITY</span>
                     <span className="text-sm font-bold text-[#172820] tabular-nums">
-                      {p.water_quality.salinity} <span className="text-[10px] font-normal text-[#68776F]">ppt</span>
+                      {p.water_quality?.salinity ?? "--"} <span className="text-[10px] font-normal text-[#68776F]">ppt</span>
                     </span>
                   </div>
 
@@ -215,7 +215,7 @@ export const Ponds: React.FC = () => {
                   <div className="p-2 rounded-xl border border-[#E3EAE5] bg-white">
                     <span className="text-[10px] text-[#68776F] block font-medium">SECCHI</span>
                     <span className="text-sm font-bold text-[#172820] tabular-nums">
-                      {p.water_quality.turbidity} <span className="text-[10px] font-normal text-[#68776F]">cm</span>
+                      {p.water_quality?.turbidity ?? "--"} <span className="text-[10px] font-normal text-[#68776F]">cm</span>
                     </span>
                   </div>
                 </div>
@@ -229,7 +229,7 @@ export const Ponds: React.FC = () => {
                     <span>Aerators:</span>
                   </span>
                   <span className="font-bold text-[#172820] tabular-nums">
-                    {p.aerator_summary.active_count} of {p.aerator_summary.total_count} Running ({p.aerator_summary.status})
+                    {p.aerator_summary?.active_count ?? 0} of {p.aerator_summary?.total_count ?? 0} Running ({p.aerator_summary?.status ?? "UNKNOWN"})
                   </span>
                 </div>
 
@@ -239,7 +239,7 @@ export const Ponds: React.FC = () => {
                     <span>Feeder:</span>
                   </span>
                   <span className="font-bold text-[#172820] tabular-nums">
-                    {p.feeding_summary.dispensed_today_kg} kg • Next: {p.feeding_summary.next_feeding_time}
+                    {p.feeding_summary?.dispensed_today_kg ?? "--"} kg • Next: {p.feeding_summary?.next_feeding_time ?? "--"}
                   </span>
                 </div>
 
@@ -250,14 +250,16 @@ export const Ponds: React.FC = () => {
                   </span>
                   <span
                     className={`font-black ${
-                      p.disease_risk === "HIGH" || p.disease_risk === "CRITICAL"
+                      p.disease_risk === "UNKNOWN"
+                        ? "text-[#68776F]"
+                        : p.disease_risk === "HIGH" || p.disease_risk === "CRITICAL"
                         ? "text-[#C84040]"
                         : p.disease_risk === "MEDIUM"
                         ? "text-[#B7791F]"
                         : "text-[#21845A]"
                     }`}
                   >
-                    {p.disease_risk} ({p.disease_risk_score}%)
+                    {p.disease_risk === "UNKNOWN" ? "UNKNOWN (N/A)" : `${p.disease_risk} (${p.disease_risk_score}%)`}
                   </span>
                 </div>
               </div>

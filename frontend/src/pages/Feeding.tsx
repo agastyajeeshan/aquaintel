@@ -304,7 +304,7 @@ export const Feeding: React.FC = () => {
               </div>
             ) : (
               <p className="text-xs text-[#68776F]">
-                All monitored ponds clear DO &ge; 4.0 mg/L, TAN &le; 0.10 mg/L, and daily quota limits.
+                All monitored ponds clear DO &ge; 4.5 mg/L, TAN &le; 0.10 mg/L, and daily quota limits.
               </p>
             )}
           </div>

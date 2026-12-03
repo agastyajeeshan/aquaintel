@@ -1,9 +1,12 @@
 import asyncio
 import json
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from typing import List
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends, HTTPException, status
+from typing import List, Optional
 from ..core.iot_simulator import iot_simulator
 from ..schemas import InjectEventRequest, OfflineToggleRequest
+from ..models import User
+from ..core.security import get_current_user_optional
+from ..config import settings as app_settings
 
 router = APIRouter(prefix="/simulator", tags=["IoT Simulator & Live Telemetry"])
 
@@ -39,17 +42,40 @@ def get_simulator_status():
     }
 
 @router.post("/inject")
-def inject_event(req: InjectEventRequest):
+def inject_event(
+    req: InjectEventRequest,
+    current_user: Optional[User] = Depends(get_current_user_optional)
+):
+    if not app_settings.DEMO_MODE:
+        if not current_user:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        if current_user.role not in ["ADMIN", "FARM_MANAGER"]:
+            raise HTTPException(status_code=403, detail="Administrator or Farm Manager authentication required")
     res = iot_simulator.inject_event(req.pond_id, req.event_type)
     return res
 
 @router.post("/reset")
-def reset_all_events():
+def reset_all_events(
+    current_user: Optional[User] = Depends(get_current_user_optional)
+):
+    if not app_settings.DEMO_MODE:
+        if not current_user:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        if current_user.role not in ["ADMIN", "FARM_MANAGER"]:
+            raise HTTPException(status_code=403, detail="Administrator or Farm Manager authentication required")
     iot_simulator.reset_all_events()
     return {"status": "SUCCESS", "message": "All injected stress events cleared. Normal diurnal rhythm active."}
 
 @router.post("/offline")
-def toggle_offline(req: OfflineToggleRequest):
+def toggle_offline(
+    req: OfflineToggleRequest,
+    current_user: Optional[User] = Depends(get_current_user_optional)
+):
+    if not app_settings.DEMO_MODE:
+        if not current_user:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        if current_user.role not in ["ADMIN", "FARM_MANAGER"]:
+            raise HTTPException(status_code=403, detail="Administrator or Farm Manager authentication required")
     synced = iot_simulator.set_offline_mode(req.offline)
     return {
         "is_offline": iot_simulator.is_offline,

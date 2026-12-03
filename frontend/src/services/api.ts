@@ -105,19 +105,97 @@ export const api = {
       method: "POST",
       body: JSON.stringify(data),
     }),
+
+  // Phase 4D.3 AI Prediction Persistence & Model Monitoring
+  getAIPredictions: (params?: { domain?: string; pond_id?: number; horizon_hours?: number; is_simulated?: boolean; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.domain) q.append("domain", params.domain);
+    if (params?.pond_id !== undefined) q.append("pond_id", params.pond_id.toString());
+    if (params?.horizon_hours !== undefined) q.append("horizon_hours", params.horizon_hours.toString());
+    if (params?.is_simulated !== undefined) q.append("is_simulated", params.is_simulated.toString());
+    if (params?.limit !== undefined) q.append("limit", params.limit.toString());
+    const qs = q.toString();
+    return fetchJson(`/ai/predictions${qs ? `?${qs}` : ""}`);
+  },
+  getAIMonitoringSummary: () => fetchJson("/ai/monitoring/summary"),
+  getAIMonitoringPerformance: (domain: string = "WATER_QUALITY", variable: string = "do") =>
+    fetchJson(`/ai/monitoring/performance?domain=${domain}&variable_name=${variable}`),
+  getAIMonitoringDrift: (modelId: string = "AQUAINTEL-PHYS-WQ-V2.0") =>
+    fetchJson(`/ai/monitoring/drift?model_id=${modelId}`),
+  getAIMonitoringAlerts: () => fetchJson("/ai/monitoring/alerts"),
+  matchAIObservations: (toleranceMinutes: number = 30) =>
+    fetchJson("/ai/monitoring/match-observations", {
+      method: "POST",
+      body: JSON.stringify({ tolerance_minutes: toleranceMinutes }),
+    }),
   
-  // Computer Vision
+  // Auth & Security
+  login: (username: string, password: string) =>
+    fetchJson("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
+
+  // Computer Vision & Integrated Disease Classification
   getCVSamples: () => fetchJson("/cv/samples"),
   analyzeCV: async (formData?: FormData) => {
-    try {
-      const res = await fetch(`${ENV.getApiBaseUrl()}/cv/analyze`, {
-        method: "POST",
-        body: formData || new FormData(),
-      });
-      return await res.json();
-    } catch (e) {
-      throw e;
+    const headers: Record<string, string> = {};
+    if (typeof window !== "undefined" && window.localStorage) {
+      const token = localStorage.getItem(ENV.authTokenKey);
+      if (token) headers["Authorization"] = `Bearer ${token}`;
     }
+    const res = await fetch(`${ENV.getApiBaseUrl()}/cv/analyze`, {
+      method: "POST",
+      headers,
+      body: formData || new FormData(),
+    });
+    return await res.json();
+  },
+  getCVDiseaseModelStatus: () => fetchJson("/cv/disease-model-status"),
+  getCVDiseaseSamples: () => fetchJson("/cv/disease-samples"),
+  classifyCVDisease: async (formData: FormData) => {
+    const headers: Record<string, string> = {};
+    if (typeof window !== "undefined" && window.localStorage) {
+      const token = localStorage.getItem(ENV.authTokenKey);
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+    }
+    const res = await fetch(`${ENV.getApiBaseUrl()}/cv/disease-classify`, {
+      method: "POST",
+      headers,
+      body: formData,
+    });
+    if (!res.ok) {
+      let errDetails = null;
+      try {
+        errDetails = await res.json();
+      } catch {
+        // non-JSON
+      }
+      throw new ApiError(res.status, res.statusText, "/cv/disease-classify", errDetails);
+    }
+    return await res.json();
+  },
+  evaluateCombinedDiseaseIntelligence: async (formData: FormData) => {
+    const headers: Record<string, string> = {};
+    if (typeof window !== "undefined" && window.localStorage) {
+      const token = localStorage.getItem(ENV.authTokenKey);
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+    }
+    const res = await fetch(`${ENV.getApiBaseUrl()}/disease/combined-intelligence`, {
+      method: "POST",
+      headers,
+      body: formData,
+    });
+    if (!res.ok) {
+      let errDetails = null;
+      try {
+        errDetails = await res.json();
+      } catch {
+        // non-JSON
+      }
+      throw new ApiError(res.status, res.statusText, "/disease/combined-intelligence", errDetails);
+    }
+    return await res.json();
   },
 
   // Devices
@@ -257,6 +335,89 @@ export const api = {
     fetchJson("/cloud/simulate-network", {
       method: "POST",
       body: JSON.stringify(data),
+    }),
+
+  // Phase 4D.4 / 4D.4.2 Continuous Learning, Active Learning & MLOps Governance
+  getMLOpsOverview: (farmId?: number) =>
+    fetchJson(`/ai/mlops/overview${farmId != null ? `?farm_id=${farmId}` : ""}`),
+  listMLOpsDatasets: (domain?: string, farmId?: number) => {
+    const params = new URLSearchParams();
+    if (domain) params.set("domain", domain);
+    if (farmId != null) params.set("farm_id", String(farmId));
+    const qs = params.toString();
+    return fetchJson(`/ai/mlops/datasets${qs ? `?${qs}` : ""}`);
+  },
+  ingestMLOpsDataset: (payload: any) =>
+    fetchJson("/ai/mlops/datasets/ingest", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  validateMLOpsDataset: (versionId: string, createCleanVersion: boolean = false) =>
+    fetchJson(`/ai/mlops/datasets/${encodeURIComponent(versionId)}/validate`, {
+      method: "POST",
+      body: JSON.stringify({ create_clean_version: createCleanVersion }),
+    }),
+  listMLOpsFeedback: (farmId?: number) =>
+    fetchJson(`/ai/mlops/feedback${farmId != null ? `?farm_id=${farmId}` : ""}`),
+  verifyMLOpsFeedback: (feedbackId: string, notes?: string, farmId?: number) =>
+    fetchJson(`/ai/mlops/feedback/${encodeURIComponent(feedbackId)}/verify${farmId != null ? `?farm_id=${farmId}` : ""}`, {
+      method: "POST",
+      body: JSON.stringify({ notes }),
+    }),
+  rejectMLOpsFeedback: (feedbackId: string, notes?: string, farmId?: number) =>
+    fetchJson(`/ai/mlops/feedback/${encodeURIComponent(feedbackId)}/reject${farmId != null ? `?farm_id=${farmId}` : ""}`, {
+      method: "POST",
+      body: JSON.stringify({ notes }),
+    }),
+  listActiveLearningCandidates: (farmId?: number) =>
+    fetchJson(`/ai/mlops/active-learning/candidates${farmId != null ? `?farm_id=${farmId}` : ""}`),
+  selectActiveLearningCandidates: (payload: any) =>
+    fetchJson("/ai/mlops/active-learning/select", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  reviewActiveLearningCandidate: (candidateId: string, payload: any, farmId?: number) =>
+    fetchJson(`/ai/mlops/active-learning/candidates/${encodeURIComponent(candidateId)}/review${farmId != null ? `?farm_id=${farmId}` : ""}`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listTrainingJobs: (farmId?: number) =>
+    fetchJson(`/ai/mlops/training/jobs${farmId != null ? `?farm_id=${farmId}` : ""}`),
+  submitTrainingJob: (payload: any) =>
+    fetchJson("/ai/mlops/training/jobs", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  cancelTrainingJob: (jobId: string, farmId?: number) =>
+    fetchJson(`/ai/mlops/training/jobs/${encodeURIComponent(jobId)}/cancel${farmId != null ? `?farm_id=${farmId}` : ""}`, {
+      method: "POST",
+    }),
+  listMLOpsEvaluations: (farmId?: number) =>
+    fetchJson(`/ai/mlops/evaluations${farmId != null ? `?farm_id=${farmId}` : ""}`),
+  compareChampionChallenger: (payload: any) =>
+    fetchJson("/ai/mlops/evaluations/compare", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getGovernanceHistory: (farmId?: number, scope: "tenant" | "global" = "tenant") => {
+    const params = new URLSearchParams({ scope });
+    if (farmId != null) params.set("farm_id", String(farmId));
+    return fetchJson(`/ai/mlops/governance/history?${params.toString()}`);
+  },
+  decideModelApproval: (modelId: string, payload: any) =>
+    fetchJson(`/ai/mlops/governance/models/${encodeURIComponent(modelId)}/decide`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  promoteModel: (payload: any) =>
+    fetchJson("/ai/mlops/governance/promote", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  rollbackModel: (payload: any) =>
+    fetchJson("/ai/mlops/governance/rollback", {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
 };
 

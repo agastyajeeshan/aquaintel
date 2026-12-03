@@ -1,12 +1,13 @@
 import uuid
 from datetime import datetime, timezone, timedelta
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from ..models import Pond, Sensor, Aerator, Feeder, DeviceCommand, AuditLog, Alert
 from ..config import settings
 from .aeration_engine import AerationController
 from .feeding_engine import SmartFeedingEngine
+from .hal import hal
 
 class PriorityControlService:
     """
@@ -50,9 +51,9 @@ class PriorityControlService:
         # Priority 3: Sensor validity & staleness check
         if not do_sensor or not do_sensor.current_value:
             return {
-                "decision": "HOLD_LAST_SAFE_STATE",
+                "decision": "HOLD_FAILSAFE_AERATION",
                 "priority_applied": "3. SENSOR_FAULT_DETECTION",
-                "reason": "DO sensor offline or value unavailable. Holding existing aerator states."
+                "reason": "DO sensor offline or value unavailable. Aerators held in failsafe state; shutdown prohibited."
             }
 
         if do_sensor.last_reading_at:
@@ -114,11 +115,19 @@ class PriorityControlService:
         ammonia_sensor = db.query(Sensor).filter(Sensor.pond_id == pond_id, Sensor.sensor_type == "ammonia").first()
         feeder = db.query(Feeder).filter(Feeder.pond_id == pond_id).first()
 
-        do_val = do_sensor.current_value if do_sensor else 6.0
+        do_val = do_sensor.current_value if (do_sensor and do_sensor.current_value is not None) else None
         temp_val = temp_sensor.current_value if temp_sensor else 29.0
         ammonia_val = ammonia_sensor.current_value if ammonia_sensor else 0.02
 
-        # Priority 2: Critical DO feeding cutoff
+        # Priority 2: Critical DO feeding cutoff & missing-DO lockout
+        if do_val is None:
+            return {
+                "decision": "FEEDING_HALTED",
+                "priority_applied": "2. CRITICAL_WATER_QUALITY_RULE",
+                "feed_recommended_kg": 0.0,
+                "reason": "BLOCKED: Dissolved oxygen sensor telemetry is missing or unavailable. Automatic feeding strictly suspended for safety."
+            }
+
         if do_val < 3.2:
             return {
                 "decision": "FEEDING_HALTED",
@@ -155,42 +164,39 @@ class PriorityControlService:
             "daily_quota_remaining_kg": max_remaining_today
         }
 
-    @staticmethod
-    def _dispatch_aerator_command(aerators: List[Aerator], target_state: str, action_code: str, reason: str, db: Session):
-        now = datetime.now(timezone.utc)
+    @classmethod
+    def _dispatch_aerator_command(cls, aerators: List[Aerator], target_state: str, action_code: str, reason: str, db: Session) -> List[Tuple[bool, str, Optional[Any]]]:
+        """
+        Routes aerator cluster commands through the authoritative HAL and ActuatorSafetyGate.
+        Eliminates direct DeviceCommand bypasses.
+        """
+        results = []
+        act = "START" if target_state.strip().upper() in ["RUNNING", "START", "ON"] else "STOP"
         for a in aerators:
-            a.status = target_state
-            a.last_state_change = now
-            # Log command
-            db.add(DeviceCommand(
-                command_id=f"CMD-AER-{uuid.uuid4().hex[:8].upper()}",
-                device_id=a.aerator_code,
+            success, msg, act_rec = hal.dispatch_command(
+                db=db,
                 pond_id=a.pond_id,
-                action="SET_STATE",
-                payload={"target_state": target_state},
-                status="COMPLETED",
-                reason=reason,
-                mode=a.mode or "SMART_HYSTERESIS",
-                issued_at=now,
-                completed_at=now
-            ))
-        db.commit()
+                equipment_type="AERATOR",
+                equipment_code=a.aerator_code,
+                action=act,
+                params={"reason": reason, "action_code": action_code, "target_state": target_state, "source": "PriorityControlService"}
+            )
+            results.append((success, msg, act_rec))
+        return results
 
-    @staticmethod
-    def _dispatch_single_aerator(aerator: Aerator, target_state: str, reason: str, db: Session):
-        now = datetime.now(timezone.utc)
-        aerator.status = target_state
-        aerator.last_state_change = now
-        db.add(DeviceCommand(
-            command_id=f"CMD-AER-{uuid.uuid4().hex[:8].upper()}",
-            device_id=aerator.aerator_code,
+    @classmethod
+    def _dispatch_single_aerator(cls, aerator: Aerator, target_state: str, reason: str, db: Session) -> Tuple[bool, str, Optional[Any]]:
+        """
+        Routes single aerator command through the authoritative HAL and ActuatorSafetyGate.
+        Eliminates direct DeviceCommand bypasses.
+        """
+        act = "START" if target_state.strip().upper() in ["RUNNING", "START", "ON"] else "STOP"
+        success, msg, act_rec = hal.dispatch_command(
+            db=db,
             pond_id=aerator.pond_id,
-            action="SET_STATE",
-            payload={"target_state": target_state},
-            status="COMPLETED",
-            reason=reason,
-            mode=aerator.mode or "SMART_HYSTERESIS",
-            issued_at=now,
-            completed_at=now
-        ))
-        db.commit()
+            equipment_type="AERATOR",
+            equipment_code=aerator.aerator_code,
+            action=act,
+            params={"reason": reason, "target_state": target_state, "source": "PriorityControlService"}
+        )
+        return success, msg, act_rec

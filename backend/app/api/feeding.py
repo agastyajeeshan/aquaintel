@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -57,8 +57,8 @@ def get_feeding_status(db: Session = Depends(get_db)):
         block_reason = None
         if sensor_health == "OFFLINE" or is_stale:
             block_reason = "Required pond DO/temperature sensor is offline or stale."
-        elif current_do < 4.0:
-            block_reason = f"Safety lockout: Pond DO ({current_do:.2f} mg/L) is below 4.00 mg/L minimum."
+        elif current_do < 4.5:
+            block_reason = f"Safety lockout: Pond DO ({current_do:.2f} mg/L) is below 4.50 mg/L minimum."
         elif current_ammonia > 0.10:
             block_reason = f"Ammonia lockout: Pond TAN ({current_ammonia:.3f} mg/L) exceeds 0.100 mg/L."
         elif f.daily_quota_kg and (f.dispensed_today_kg or 0.0) >= f.daily_quota_kg:
@@ -181,15 +181,34 @@ def control_feeder(
 
     if action_name in ["START", "DISPENSE"]:
         amount_to_dispense = cmd.amount_kg or 2.5
+
+        # Authoritative actuator safety gate check on genuine persisted telemetry
+        from ..core.actuator_safety import ActuatorSafetyGate
+        safety_decision = ActuatorSafetyGate.evaluate_actuator_action(
+            db=db,
+            pond_id=feeder.pond_id,
+            equipment_type="FEEDER",
+            equipment_code=feeder.feeder_code,
+            action=action_name,
+            parameters={"amount_kg": amount_to_dispense},
+            is_simulation=False,
+            user_role=current_user.role
+        )
+        if not safety_decision.is_authorized:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Feeding safety lockout: {safety_decision.rejection_reason}"
+            )
+
         if sensor_offline or is_stale:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Feeding blocked: Required pond sensor telemetry is offline or stale."
             )
-        if current_do < 4.0:
+        if current_do < 4.5:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Feeding safety lockout: Pond DO ({current_do:.2f} mg/L) is below minimum safe threshold (4.00 mg/L)."
+                detail=f"Feeding safety lockout: Pond DO ({current_do:.2f} mg/L) is below minimum safe threshold (4.50 mg/L)."
             )
         if current_ammonia > 0.10:
             raise HTTPException(
@@ -215,7 +234,7 @@ def control_feeder(
             do_at_feeding=current_do,
             temp_at_feeding=current_temp,
             status="COMPLETED",
-            timestamp=datetime.utcnow()
+            timestamp=datetime.now(timezone.utc)
         )
         db.add(log)
     elif action_name == "STOP":

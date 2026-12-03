@@ -18,7 +18,8 @@ from ..models import (
 )
 from ..core.edge_gateway import edge_gateway
 from ..core.autonomous_engine import autonomous_engine
-from ..core.security import get_current_user
+from ..core.security import get_current_user, get_current_user_optional
+from ..config import settings as app_settings
 
 router = APIRouter(prefix="/cloud", tags=["Edge-Cloud Hybrid Operations"])
 
@@ -239,7 +240,11 @@ def get_sync_batches(limit: int = 20, db: Session = Depends(get_db)):
     ]
 
 @router.post("/simulate-network")
-def simulate_network_condition(req: NetworkSimulationRequest, db: Session = Depends(get_db)):
+def simulate_network_condition(
+    req: NetworkSimulationRequest,
+    current_user: Optional[User] = Depends(get_current_user_optional),
+    db: Session = Depends(get_db)
+):
     """
     Simulates edge-cloud hybrid failure and resilience scenarios:
     - DISCONNECT_INTERNET: Simulates farm internet severed; edge enters offline autonomous buffer.
@@ -247,7 +252,13 @@ def simulate_network_condition(req: NetworkSimulationRequest, db: Session = Depe
     - INJECT_OFFLINE_TELEMETRY: Feeds sensor telemetry into local edge buffer queue.
     - TEST_UNSAFE_OVERRIDE: Attempts remote shutdown of aerators during emergency hypoxia (blocked by local edge).
     - TEST_EXPIRED_COMMAND: Dispatches command with 1s TTL to verify edge rejection.
+    Requires administrator or farm manager privileges outside demo mode.
     """
+    if not app_settings.DEMO_MODE:
+        if not current_user:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        if current_user.role not in ["ADMIN", "FARM_MANAGER"]:
+            raise HTTPException(status_code=403, detail="Administrator or Farm Manager authentication required")
     p_id = req.pond_id or 4
 
     if req.action == "DISCONNECT_INTERNET":

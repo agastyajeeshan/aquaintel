@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from .config import settings
+from . import database as db_module
 from .database import engine, Base, SessionLocal, get_db
 from .models import Pond
 from .seed_data import seed_database
@@ -33,20 +34,24 @@ from .api.ai import router as ai_router
 from .api.climate import router as climate_router
 from .api.autonomous import router as autonomous_router
 from .api.cloud_edge import router as cloud_edge_router
+from .api.mlops import router as mlops_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Initialize database tables & additive schema migrations
-    Base.metadata.create_all(bind=engine)
-    from .database import ensure_schema_migrations
-    ensure_schema_migrations()
+    active_engine = db_module.engine
+    Base.metadata.create_all(bind=active_engine)
+    db_module.ensure_schema_migrations(active_engine)
     db = SessionLocal()
     try:
         seed_database(db)
     finally:
         db.close()
-    yield
+    try:
+        yield
+    finally:
+        db_module.dispose_engine(active_engine)
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -85,7 +90,8 @@ api_routers = [
     ai_router,
     climate_router,
     autonomous_router,
-    cloud_edge_router
+    cloud_edge_router,
+    mlops_router
 ]
 
 for r in api_routers:

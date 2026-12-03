@@ -16,12 +16,34 @@
     --teal-marine: #168B91;
   }
 
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+
   body {
     background-color: #F6F8F6;
     color: #172820;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Viewport-locked three-part application shell */
+  .app-shell {
+    height: 100vh;
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .app-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #CBD7CE transparent;
+    overscroll-behavior: contain;
   }
 
   /* Tabular numbers for clean numeric sensor readouts */

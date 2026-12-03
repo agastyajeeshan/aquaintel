@@ -1,141 +1,119 @@
 # AQUAINTEL
-### AI-Powered Autonomous Prawn Farming and Disease Risk Management System
-**Tagline:** *Sense Smart. Predict Early. Farm Better.*  
-*Engineered for a 10-Hectare Commercial Penaeus vannamei Facility in Nellore, Andhra Pradesh, India*
+
+### AI-Powered Prawn Farming Decision Support, Safety Engineering & Experimental Disease Intelligence System
+
+**Target Species:** *Litopenaeus vannamei* (Pacific White Shrimp) · **Design Reference:** 10-Hectare Coastal Farm Estate  
+**Classification:** Academic Software Research Prototype (`RESEARCH_PROTOTYPE` · `NON_CLINICAL` · `TARGET_SPECIES_UNVALIDATED` · `PRODUCTION_DEPLOYMENT_BLOCKED`)
+
+> [!WARNING]
+> AquaIntel is an **academic software research prototype**. It must **not** be used for clinical pathogen diagnosis, veterinary prescription, automated chemical/medication dosing, or unattended physical pond actuator control. Laboratory RT-qPCR testing and qualified veterinary examination remain mandatory.
 
 ---
 
-## 🌟 Executive Overview & Core Principle
+## 1. Project Overview & System Architecture
 
-**AquaIntel** is a complete, modular, and maintainable aquaculture engineering platform that monitors prawn farm conditions, supports intelligent feeding decisions, automates aeration according to water-quality conditions, identifies anomalies, estimates disease risk, and enables centralized management of multiple ponds.
+AquaIntel integrates deterministic aquaculture water-chemistry and safety interlocks, multi-horizon environmental forecasting, synthetic environmental vulnerability scoring, and real-image experimental computer vision disease screening under strict tenant isolation and audit governance.
 
-The system's core automation workflow is defined by:
+```mermaid
+flowchart LR
+    UI["React 19 Web UI & Expo Mobile Client"] -->|"HTTPS / REST + JWT + WS"| API["FastAPI Backend & Tenant Guard (resolve_and_verify_farm)"]
+    API --> TELEM["Persisted Telemetry Audit (Freshness / Quality Gating)"]
+    API --> SAFETY["Deterministic Safety Interlocks (DO < 4.5 Lockout | DO < 3.2 Stop)"]
+    API --> MODE_A["Mode A: Frozen ResNet-18 CV (aquaintel_cv_resnet18_v1)"]
+    API --> MODE_B["Mode B: Synthetic RF Disease Risk (disease_risk_pipeline.joblib)"]
+    MODE_A --> MODE_C["Mode C: Rule-Based Combined Advisory (No Probability Fusion)"]
+    MODE_B --> MODE_C
+    TELEM --> DB["Isolated Demo SQLite / PostgreSQL"]
 ```
-SENSE ──► VALIDATE ──► ANALYZE ──► PREDICT ──► DECIDE ──► ACT ──► VERIFY
-```
 
-> **Target Deployment Distinction:** The 10-hectare commercial model (10 individual 1-hectare ponds) is the target use case and design reference, accompanied by a small college prototype and fully functional simulation environment for rapid testing and zero-hardware demonstration. Real and simulated data are strictly distinguished.
+### Implemented Software vs. Proposed Physical Hardware
 
----
-
-## 🏗️ Technology Stack
-
-### Backend
-- **Framework:** Python 3.13, FastAPI (Asynchronous high-performance REST APIs)
-- **Data Validation & Schemas:** Pydantic v2
-- **Database & ORM:** PostgreSQL / SQLite ready via SQLAlchemy 2.0 (Zero-config out-of-the-box launcher with pre-seeded 10-pond fleet)
-- **Real-Time Telemetry:** WebSockets (`/ws/telemetry`) streaming high-frequency sensor snapshots every 3 seconds
-- **AI & Analytics:** NumPy, Scikit-learn, OpenCV (Computer Vision for check-tray feed clearing & shrimp activity)
-- **Security:** Bcrypt password hashing, JWT bearer tokens, Role-Based Access Control (RBAC)
-
-### Frontend
-- **Framework:** React 19, TypeScript, Vite
-- **Styling:** Vanilla Tailwind CSS with custom Aquaculture Light Theme (`#f8fafc` off-white, `#0f5132` deep forest green, `#0d9488` aqua/teal, `#0284c7` ocean blue)
-- **Component Architecture:** Reusable card systems, soft shadows, rounded borders, clean typography
-- **Data Visualization:** Recharts (Interactive multi-axis time series, 24h / 7d / 30d filters, biomass & energy bar charts)
-- **Icons:** Lucide Icons
+- **Implemented & Verified Software:** FastAPI backend, SQLAlchemy ORM & Alembic migrations, React 19 Vite dashboard, React Native Expo mobile app, telemetry freshness & ammonia ($\text{NH}_3$) speciation checks, C++ portable hardware safety engine (`22/22` unit tests passing), ESP32 firmware host compilation verification, MLOps registry/drift monitoring, and PyTorch ResNet-18 CV training/inference pipeline.
+- **Proposed Physical Hardware Architecture (Deferred Beyond Software Prototype):** Field deployment targets ESP32 pond master controllers running local C++ hypoxia/ammonia interlocks over RS-485/ADC electrochemical/optical probes, LoRa 865.2 MHz (IN865) links with AEAD cryptography and persistent NVS nonces, Raspberry Pi edge gateways with offline SQLite spooling, and smart feeder/aerator relays. Hardware chemical dosing remains permanently disabled (`test_chemical_dosing_hard_lock`).
 
 ---
 
-## 🗺️ Application Architecture & Page Modules
+## 2. Core Features & Safety Controls
 
-AquaIntel comprises **17 operational modules**:
-
-1. **Command Center Dashboard:** High-level farm KPIs (10 ponds, 8 healthy, 1 warning, 1 critical, 12,450 kg biomass, 384 kg today's feed, 395 kWh electricity), 10 pond fleet status grid, and active alarm ticker.
-2. **Ponds Fleet Management:** Visual status cards for all 10 ponds with color badges (`GREEN = Healthy`, `YELLOW = Warning`, `ORANGE = High Risk`, `RED = Critical`), live parameters (DO, Temp, pH, Ammonia, Salinity), and aerator/feeder statuses.
-3. **Pond Detail Deep-Dive:** Comprehensive individual pond diagnostics with interactive Recharts time series (DO, Temp, pH, Ammonia, Salinity, Secchi depth), time range toggles (24 Hours, 7 Days, 30 Days), and direct remote actuator toggles.
-4. **Water Quality Intelligence:** Multi-pond telemetry comparison matrix, biological threshold safety reference (*Litopenaeus vannamei* standards), and CSV dataset export.
-5. **Smart Feeding Engine:** Biomass-driven nutrition model, today's feed vs recommended feed, FCR tracking, explainable safety interlock box (*"Why was feeding reduced? DO below preferred level"*), and feeder actuator controls (**START**, **STOP**, **SCHEDULE**, **OVERRIDE**).
-6. **Automated Aeration & Power:** Multi-stage DO hysteresis algorithm (*Minimum 10-minute ON/OFF anti-cycle motor protection*), runtime hours, kWh tracking, electricity tariff calculations (₹7.50 / kWh), and emergency boost mode.
-7. **Dynamic Climate Adaptation & Forecasting:** Multi-horizon predictive forecasting (3h, 6h, 12h, 24h, 72h, 7d), live Open-Meteo weather integration for Nellore (14.4426°N, 79.9865°E), direct vs calculated metric separation (Benson & Krause DO saturation, Emerson-Trussell unionized $NH_3$), dynamic climate anomaly classification (`SUMMER_RAIN`, `RAINY_SUNSHINE`, `HEAVY_RAIN`, `HOT_AFTERNOON`, `COLD_SNAP`), and human-in-the-loop operator approval for climate actions.
-8. **Disease Risk Intelligence:** Explainable AI-based risk models for **WSSV** (White Spot), **Vibriosis**, and **EMS/AHPND**, transparent additive stressor point breakdown (+25 low DO, +20 temp drop, +30 high ammonia), agronomic action steps, and prominent veterinary PCR disclaimer.
-9. **Computer Vision Inspection:** Check-tray feeding inspection, optical detection of shrimp activity vigor, uneaten pellet count, tray clearance %, dead shrimp identification, bounding box HUD overlay, and clinical disclaimer.
-10. **IoT Devices & Network:** 30 edge nodes (ESP32-Pond-Master nodes, LoRa Gateway 865.2 MHz, Multi-Probe Sensor buoys, Feeder RTUs), battery levels, RSSI signal dBm, firmware versions, and node provisioning modal.
-11. **Alert Management Center:** Multi-tier alarm registry (Low DO, High Ammonia, Thermal Shock, Sensor Failure), severity filters, and **Acknowledge**, **Resolve**, and **Ignore** actions.
-12. **Production Analytics:** Multi-cycle growth rates (g/week), FCR benchmarking (1.24 vs 1.65 industry baseline), and energy source breakdown (Grid, Solar Microgrid, Silent DG Set).
-13. **ROI & Commercial Viability:** Complete 10-hectare financial model: initial CAPEX (₹22 Lakhs), annual OPEX (₹2.2 Lakhs), feed savings (₹41.25 Lakhs), energy savings (₹3.24 Lakhs), disease loss prevention (₹1.06 Crores), net benefit (₹1.56 Crores/yr), payback period (1.7 Months), and interactive Conservative / Base / Optimistic scenario sliders.
-14. **Farm Asset Management:** Farm profile, stocking batches, species (*L. vannamei*), stocking density (45 PL/m²), feed warehouse inventory, and 24/7 technical team roster.
-15. **Equipment Maintenance:** Scheduled preventive maintenance for aerator gearboxes, optical DO membrane calibrations, silent DG set oil servicing, and technician sign-offs.
-16. **Compliance Reports:** Daily farm operational reports, biological census tables, print-friendly view, and CSV export.
-17. **System Settings & RBAC:** Sensor thresholds, aeration hysteresis duration, notification channels (In-app, Email, SMS, WhatsApp), and role-based user management (**ADMIN**, **FARM MANAGER**, **OPERATOR**, **VIEWER**).
-
+- **Command Center & Fleet Monitoring:** 10-pond overview (`GREEN`, `YELLOW`, `RED`, `STALE`), real-time WebSocket stream simulation (`/ws/telemetry`), and strict distinction between `PERSISTED_OBSERVATIONS` and `EXPLICIT_SIMULATION_MODE`.
+- **Water Quality & Climate Forecasting:** Direct vs. calculated chemistry (`Benson & Krause` DO saturation, `Emerson-Trussell` unionized $\text{NH}_3$), multi-horizon forecasting (`3h`–`7d`), and open-meteo weather adapter.
+- **Safety Interlocks:**
+  - **Authoritative Actuator Lockout (`DO < 4.5 mg/L`):** Automatically blocks remote aerator shutdown / automated feeder dispatch when hypoxia exists or telemetry is stale/missing.
+  - **AI Advisory Feed Stop (`DO < 3.2 mg/L`):** Halts AI feeding recommendations on critical hypoxia.
+- **Three-Mode Disease Intelligence:**
+  - **Mode A — Image-Based Computer Vision (`POST /api/cv/disease-classify`):** Uses frozen Phase 4D.5.2 ResNet-18 (`safetensors`) across 5 classes (`HEALTHY`, `WSSV`, `BLACK_GILL`, `YELLOW_HEAD_DISEASE`, `BLACK_GILL_AND_WSSV`), Layer-4 Grad-CAM overlays with border-attention warnings (`BorderAttn`), and quality/confidence abstention (`< 0.60`).
+  - **Mode B — Sensor Data-Based Disease Risk (`POST /api/ai/disease-risk/evaluate`):** Uses `ai/artifacts/disease_risk_pipeline.joblib` (explicitly marked synthetic-data-trained & experimental) over a 17-feature vector built from persisted pond telemetry or explicit simulation sliders.
+  - **Mode C — Combined Disease Intelligence (`POST /api/disease/combined-intelligence`):** Reconciles Mode A and Mode B side-by-side through transparent rule-based logic (`NO_PROBABILITY_FUSION_SIDE_BY_SIDE_RULE_ADVISORY`, `combined_disease_probability = null`) without blending incompatible scores into a synthetic probability.
+- **Feeding, Growth, Alerts, IoT & MLOps:** Ration calculation, ADG/FCR growth analytics, alarm lifecycle (`Acknowledge`/`Resolve`/`Ignore`), node heartbeat & non-replay nonce verification, and isolated governance model registry.
 
 ---
 
-## 🧪 IoT Sensor Simulator & Event Injection
+## 3. Computer Vision Benchmark & Independent Evaluation Results
 
-To test and demonstrate automation failovers without physical hardware:
-1. Click **"Simulate Event"** in the top navigation bar.
-2. Select target pond (Pond 01 – 10).
-3. Inject simulated stress events:
-   - **Low DO Event (< 3.0 mg/L):** Triggers emergency full aeration and halts automated feeding dispensers.
-   - **High Ammonia Spike (> 0.18 mg/L):** Triggers biological warning alert and cuts feed ration by 50%.
-   - **Temperature Spike (34.8°C):** Simulates midday solar heat wave and engages deep-water circulation jet aerators.
-   - **Sensor Failure:** Simulates telemetry loss and initiates conservative safety interlocks.
-   - **Reset All Ponds:** Restores natural sinusoidal diurnal curves (photosynthesis DO curves & solar thermal cycles).
+### Dataset Foundation (Phase 4D.5.1)
+- **Merged Genuine Dataset (`dsimg_v1_4e23027060c2`):** **2,148 genuine non-augmented images** across `1,326` groups (`train = 1,498`, `validation = 325`, `test = 325`, zero `group_id` leakage across splits).
+- **Citations & Attribution (CC BY 4.0):**
+  - **TigerShrimpBD v1:** Mendeley Data DOI [`10.17632/9dj4sk5d55.1`](https://data.mendeley.com/datasets/9dj4sk5d55/1) (`1,001` genuine photos; `HEALTHY`, `WSSV`, `BLACK_GILL`, `YELLOW_HEAD_DISEASE`).
+  - **ShrimpDiseaseImageBD v3:** Mendeley Data DOI [`10.17632/jhrtdj9txm.3`](https://data.mendeley.com/datasets/jhrtdj9txm.3) & publication [`PMC12048804`](https://pmc.ncbi.nlm.nih.gov/articles/PMC12048804/) (`1,147` valid canonicals; `HEALTHY`, `WSSV`, `BLACK_GILL`, `BLACK_GILL_AND_WSSV`).
 
----
+### Selected ResNet-18 Performance (`EXP_IMB2_GROUP_BALANCED`)
+Frozen model artifact: `ai/artifacts/vision/phase4d5_2/models/aquaintel_cv_resnet18_v1/` (`ResNet18_Weights.IMAGENET1K_V1`, `weights_sha256: f85582db09b2659e67472a33c23ce0b1c7e6babef8d39673963404eb60311be5`).
 
-## 📶 Simulated Offline Operation & Queue Sync
-
-Click the **"ONLINE / OFFLINE"** button in the top navigation bar to simulate connectivity loss:
-- The edge engine continues local sensor simulation, feeding safety cutoffs, and aerator hysteresis without internet.
-- A notification banner displays **"OFFLINE MODE ACTIVATED — X records waiting for synchronization"**.
-- Toggling back to **ONLINE** simulates instantaneous edge-to-cloud synchronization and resets the queue.
+| Evaluation Partition | Samples | Accuracy | Macro F1 | Balanced Accuracy | Group Macro F1 | CPU Latency (Batch 1) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Validation** | 325 | **82.15%** | **77.12%** | **78.58%** | 76.45% | 8.683 ms |
+| **Frozen Independent Test (Evaluated Once)** | **325** | **81.54%** | **76.55%** | **75.49%** | **79.25%** | **7.842 ms** |
 
 ---
 
-## 🚀 Quick Start Guide
+## 4. Scientific Limitations & Governance
 
-### Prerequisites
-- Python 3.10+ (Tested on Python 3.13)
-- Node.js 18+ (Tested on Node.js v24)
-- npm 9+
+1. **Zero Target-Species & Clinical Validation:** Public image datasets contain **0 verified *Litopenaeus vannamei* images** and **0 laboratory RT-qPCR-confirmed labels**.
+2. **Background & Source Confounding Remains Active:** Source-vs-class coupling is strong (`Cramer's V = 0.4304`), empty-border diagnostic training (`DIAG_BG_ONLY_BORDER`) reached `0.7723` accuracy (`0.6430` Macro F1), dataset source prediction reached `0.9969` (full) / `0.9631` (ROI), and cross-source transfer dropped to `0.3907–0.4193` Macro F1. Background shortcut learning has **not** been eliminated.
+3. **Synthetic Tabular Baseline:** Mode B Random Forest weights (`ai/artifacts/disease_risk_pipeline.joblib`) are trained strictly on `1,200` synthetic rows for environmental vulnerability estimation.
+4. **Governance Enforcement:** Isolated model registry classifies the vision bundle as `EXPERIMENTAL` / `OFFLINE` (`can_deploy_production = False`).
 
-### 1. Start the Backend API Service
+---
+
+## 5. Technology Stack
+
+- **Backend:** Python 3.12+ (tested on Python 3.15.1), FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic, ReportLab
+- **AI / CV:** PyTorch `2.15.0`, Torchvision `0.29.2`, SafeTensors `0.8.0`, Scikit-learn, NumPy, Pandas, SciPy, Pillow, OpenCV, Matplotlib
+- **Web Frontend:** React 19, TypeScript, Vite, Tailwind CSS, Recharts, Lucide Icons
+- **Mobile App:** Expo / React Native, TypeScript, Jest
+- **IoT / Embedded:** C++ host safety engine (`safety_engine.cpp`), Arduino/ESP32 sketch (`esp32_pond_master.ino`), Python LoRa gateway simulator
+
+---
+
+## 6. Installation & Isolated Startup
+
 ```bash
-cd backend
-python3 -m venv venv
-source venv/bin/activate  # Or venv\Scripts\activate on Windows
-pip install -r requirements.txt
-python run.py
-```
-*The backend API will start on `http://localhost:8000`. Swagger API documentation is available at `http://localhost:8000/docs`.*
+# 1. Configure safe isolated demonstration environment
+cp .env.demo.example .env
 
-### 2. Start the Frontend Application
-```bash
-cd frontend
-npm install
-npm run dev
-```
-*Open your browser and navigate to `http://localhost:5173` to access the full AquaIntel platform.*
+# 2. Install backend + computer vision Python dependencies
+python3 -m venv backend/venv
+source backend/venv/bin/activate
+pip install -r backend/requirements.txt -r ai/vision/requirements-cv.txt
 
-### 3. Containerized Deployment (Docker Compose)
-```bash
-docker compose up -d --build
+# 3. Install frontend dependencies & build production bundle
+npm --prefix frontend install
+npm --prefix frontend run build
+
+# 4. Initialize isolated demo database (/tmp/aquaintel_submission_demo.db) & launch UI + API
+./scripts/start_submission_demo.sh
 ```
+
+- Open `http://127.0.0.1:5173` (frontend UI) and `http://127.0.0.1:8000/docs` (FastAPI OpenAPI docs).
+- Click the top-right user profile pill in the navigation bar to sign in via the local seeded operator accounts created by `backend/app/seed_data.py` during isolated database initialization (literal credentials omitted from repository docs).
+- Raw/processed training image datasets (`ai/data/disease_images/`) are excluded from Git tracking; image uploads work out of the box using the included `model.safetensors`, while curated validation samples require downloading the two Mendeley datasets listed above.
 
 ---
 
-## 📚 Comprehensive Engineering Documentation
+## 7. Engineering Documentation Index
 
-Detailed architecture specifications and technical guides are available in the [`docs/`](file:///Users/jeeshan/Documents/projects/aquaintel/docs) directory:
-- [System Architecture](file:///Users/jeeshan/Documents/projects/aquaintel/docs/architecture.md): High-level topology, data workflows, and decoupled microservice boundaries.
-- [REST & WebSocket API Reference](file:///Users/jeeshan/Documents/projects/aquaintel/docs/api.md): Versioned `/api/v1` routes, auth, telemetry ingestion, and commands.
-- [Database Architecture](file:///Users/jeeshan/Documents/projects/aquaintel/docs/database.md): Entity relationship schemas, indexes, and Alembic migrations.
-- [AI & Machine Learning](file:///Users/jeeshan/Documents/projects/aquaintel/docs/ai-models.md): Anomaly detection, disease vulnerability scoring, and feature schemas.
-- [IoT & Edge Integration](file:///Users/jeeshan/Documents/projects/aquaintel/docs/iot-integration.md): LoRa 865.2 MHz RF parameters, MQTT schemas, and offline state machine.
-- [Automation Safety & Interlocks](file:///Users/jeeshan/Documents/projects/aquaintel/docs/safety.md): Priority hierarchy, anti-cycle motor hysteresis, and feeding cutoffs.
-- [Automated Testing](file:///Users/jeeshan/Documents/projects/aquaintel/docs/testing.md): Pytest backend suites and frontend type-checking.
-- [Deployment & Operations](file:///Users/jeeshan/Documents/projects/aquaintel/docs/deployment.md): Docker Compose, PostgreSQL setup, and production checklist.
-
----
-
-## 🔑 Demo Login Credentials
-- **Admin:** `admin` / `admin123` (Dr. K. Srinivas — Chief Agritech Director)
-- **Farm Manager:** `manager` / `farm123` (V. Naresh — General Farm Manager)
-- **Operator:** `operator` / `operator123` (B. Venkat — Shift Supervisor)
-- **Viewer / Investor:** `viewer` / `viewer123` (Rajiv Menon — Aquaculture Analyst)
-
-*(Quick 1-click demo role switching is also available directly in the Settings and Login interfaces!)*
-
+- [Submission Readiness Report](AQUAINTEL_FINAL_SUBMISSION_READINESS_REPORT.md)
+- [Computer Vision Training & Independent Test Report](AQUAINTEL_PHASE_4D_5_2_COMPUTER_VISION_TRAINING_REPORT.md)
+- [Runnable Software Startup & Acquisition Guide](RUNNABLE_SOFTWARE_STARTUP.md)
+- [System, AI & Proposed Hardware Architecture](submission_package/02_ARCHITECTURE_AND_HARDWARE/SYSTEM_AND_AI_ARCHITECTURE.md)
+- [Core Architecture Notes](docs/architecture.md) · [API Reference](docs/api.md) · [Safety Interlocks](docs/safety.md) · [IoT Integration](docs/iot-integration.md)

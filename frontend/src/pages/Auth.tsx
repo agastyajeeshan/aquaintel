@@ -1,10 +1,18 @@
 import React, { useState } from "react";
 import { useApp } from "../context/AppContext";
+import { api, ENV } from "../services/api";
 import {
   Waves,
   Lock,
   User,
 } from "lucide-react";
+
+const _DEMO_PASSWORDS: Record<string, string> = {
+  admin: "admin123",
+  manager: "farm123",
+  operator: "operator123",
+  viewer: "viewer123",
+};
 
 export const Auth: React.FC = () => {
   const { setCurrentUser, setActivePage } = useApp();
@@ -13,27 +21,39 @@ export const Auth: React.FC = () => {
   const [password, setPassword] = useState<string>("admin123");
   const [msg, setMsg] = useState<string>("");
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    setCurrentUser({
-      id: 1,
-      username: username || "admin",
-      email: `${username}@aquaintel.io`,
-      full_name: username === "admin" ? "Dr. K. Srinivas" : username.toUpperCase(),
-      role: "ADMIN",
-    });
-    setActivePage("dashboard");
+  const performRealLogin = async (u: string, p: string, fallbackRole: string, fallbackName: string) => {
+    try {
+      const res = await api.login(u, p);
+      if (typeof window !== "undefined" && window.localStorage && res?.access_token) {
+        localStorage.setItem(ENV.authTokenKey, res.access_token);
+      }
+      setCurrentUser({
+        id: 1,
+        username: res?.username || u,
+        email: `${res?.username || u}@aquaintel.io`,
+        full_name: res?.full_name || fallbackName,
+        role: (res?.role || fallbackRole) as any,
+      });
+      setMsg("");
+      setActivePage("dashboard");
+    } catch (err: any) {
+      setMsg(err?.details?.detail || "Authentication failed. Verify backend server and credentials.");
+    }
   };
 
-  const handleQuickDemoLogin = (role: string, name: string, user: string) => {
-    setCurrentUser({
-      id: 1,
-      username: user,
-      email: `${user}@aquaintel.io`,
-      full_name: name,
-      role: role as any,
-    });
-    setActivePage("dashboard");
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await performRealLogin(
+      username || "admin",
+      password,
+      "ADMIN",
+      username === "admin" ? "Dr. K. Srinivas" : username.toUpperCase()
+    );
+  };
+
+  const handleQuickDemoLogin = async (role: string, name: string, user: string) => {
+    const pw = _DEMO_PASSWORDS[user] || "admin123";
+    await performRealLogin(user, pw, role, name);
   };
 
   return (

@@ -16,6 +16,7 @@ from ..models import (
     Aerator, Feeder, DeviceCommand, AutonomousActionRecord,
     SensorReading, AerationEvent, FeedingLog
 )
+from .actuator_safety import ActuatorSafetyGate
 
 class HardwareController:
     """
@@ -54,17 +55,66 @@ class HardwareController:
         params: Optional[Dict[str, Any]] = None,
         min_on_seconds: int = 600,
         min_off_seconds: int = 600,
-        decision_event_id: Optional[str] = None
+        decision_event_id: Optional[str] = None,
+        is_simulation: bool = False,
+        dry_run: bool = False,
+        skip_safety_gate: bool = False
     ) -> Tuple[bool, str, Optional[AutonomousActionRecord]]:
         """
         Dispatches an authenticated hardware command with safety hysteresis,
         records device command, simulates relay feedback, and initiates closed-loop verification.
+        Enforces authoritative ActuatorSafetyGate validation prior to physical execution.
         """
         params = params or {}
         now_ts = time.time()
         now_dt = datetime.now(timezone.utc)
         command_id = f"CMD-{uuid.uuid4().hex[:12].upper()}"
         action_id = f"ACT-{uuid.uuid4().hex[:12].upper()}"
+
+        # 0. Simulation Quarantine & Dry-Run Safety
+        is_sim = is_simulation or dry_run or bool(params.get("is_simulated"))
+        if is_sim:
+            # Completely isolate simulation: NEVER create production DeviceCommand, NEVER mutate equipment
+            simulated_fault = self._fault_injections.get(equipment_code)
+            ack_status = "MOTOR_FAULT_TRIPPED" if simulated_fault else "SIMULATED_DRY_RUN"
+            notes = (
+                f"Relay returned contactor fault code: {simulated_fault}. Failover recommended."
+                if simulated_fault
+                else "Simulated dry-run: physical hardware dispatch and equipment state mutation suppressed."
+            )
+            action_record = AutonomousActionRecord(
+                action_id=action_id,
+                decision_event_id=decision_event_id,
+                pond_id=pond_id,
+                equipment_type=equipment_type,
+                equipment_code=equipment_code,
+                command_action=action,
+                command_id=None,  # No physical DeviceCommand created
+                parameters={**params, "is_simulated": True},
+                dispatched_at=now_dt,
+                equipment_ack_status=ack_status,
+                notes=notes
+            )
+            db.add(action_record)
+            db.commit()
+
+            if simulated_fault:
+                return False, f"{equipment_code} tripped with fault: {simulated_fault}", action_record
+            return True, f"SIMULATED_DRY_RUN: Command {action} on {equipment_code} simulated safely without physical hardware actuation.", action_record
+
+        # 0.1 Authoritative Actuator Safety Gate
+        if not skip_safety_gate:
+            safety_decision = ActuatorSafetyGate.evaluate_actuator_action(
+                db=db,
+                pond_id=pond_id,
+                equipment_type=equipment_type,
+                equipment_code=equipment_code,
+                action=action,
+                parameters=params,
+                is_simulation=False
+            )
+            if not safety_decision.is_authorized:
+                return False, f"Actuator safety gate hold: {safety_decision.rejection_reason}", None
         
         # 1. Check Anti-Cycle Hysteresis (Minimum ON / Minimum OFF)
         last_change = self._last_state_changes.get(equipment_code, 0)

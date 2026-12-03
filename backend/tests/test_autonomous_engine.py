@@ -198,16 +198,17 @@ def test_cloud_disconnect_maintains_local_edge_protection():
 def test_notification_deduplication_and_escalation():
     """Verify that identical repeated alerts within the deduplication window are safely suppressed."""
     db = SessionLocal()
+    unique_evt = f"EVT-TEST-DEDUP-{uuid.uuid4().hex[:8]}"
     try:
         # First notification
         n1 = notification_service.send_notification(
             db=db,
             pond_id=1,
-            condition_detected="TEST_DEDUP_CONDITION",
+            condition_detected=f"TEST_DEDUP_{uuid.uuid4().hex[:6]}",
             severity="WARNING",
             title="Test Deduplication",
             message="Initial test alert message",
-            event_id="EVT-TEST-DEDUP-001"
+            event_id=unique_evt
         )
         assert n1 is not None
 
@@ -215,13 +216,13 @@ def test_notification_deduplication_and_escalation():
         n2 = notification_service.send_notification(
             db=db,
             pond_id=1,
-            condition_detected="TEST_DEDUP_CONDITION",
+            condition_detected=n1.structured_payload.get("condition_detected", "TEST_DEDUP_CONDITION") if n1.structured_payload else "TEST_DEDUP_CONDITION",
             severity="WARNING",
             title="Test Deduplication",
             message="Initial test alert message",
-            event_id="EVT-TEST-DEDUP-001"
+            event_id=unique_evt
         )
-        assert n2 is None  # Suppressed by SHA-256 deduplication!
+        assert n2 is None  # Suppressed by deduplication window!
     finally:
         db.close()
 

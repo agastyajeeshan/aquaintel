@@ -1,0 +1,38 @@
+{
+  "verified": true,
+  "dataset_version_id": "dsimg_v1_4e23027060c2",
+  "dataset_dir": "/Users/jeeshan/Documents/projects/aquaintel/ai/data/disease_images/processed/v1",
+  "checksums_sha256_digest": "4e23027060c29e09ff3cf4ddf02d5bec7231915cbba97c38bbd435325686b5ab",
+  "checksum_entries_checked": 2177,
+  "genuine_total": 2148,
+  "groups_total": 1326,
+  "source_counts": {
+    "ShrimpDiseaseImageBD_v3": 1147,
+    "TigerShrimpBD_v1": 1001
+  },
+  "split_counts": {
+    "train": {
+      "HEALTHY": 577,
+      "WSSV": 572,
+      "BLACK_GILL": 163,
+      "BLACK_GILL_AND_WSSV": 152,
+      "YELLOW_HEAD_DISEASE": 34
+    },
+    "validation": {
+      "HEALTHY": 124,
+      "WSSV": 123,
+      "BLACK_GILL": 37,
+      "BLACK_GILL_AND_WSSV": 33,
+      "YELLOW_HEAD_DISEASE": 8
+    },
+    "test": {
+      "HEALTHY": 124,
+      "WSSV": 122,
+      "BLACK_GILL": 36,
+      "BLACK_GILL_AND_WSSV": 35,
+      "YELLOW_HEAD_DISEASE": 8
+    }
+  },
+  "verified_vannamei_count": 0,
+  "lab_confirmed_count": 0
+}

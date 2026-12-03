@@ -144,7 +144,7 @@ export const Aeration: React.FC = () => {
             Energy Cost
           </span>
           <p className="text-2xl font-black text-[#168B91] mt-1 tabular-nums">
-            ₹{summary.total_cost_inr.toLocaleString()}
+            ₹{summary?.total_cost_inr?.toLocaleString?.() ?? "--"}
           </p>
           <span className="text-[10px] text-[#68776F]">@₹7.50 / Unit Tariff</span>
         </div>

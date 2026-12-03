@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { AppProvider, useApp } from "./context/AppContext";
 import { Navbar } from "./components/Navbar";
 import { Sidebar } from "./components/Sidebar";
@@ -13,6 +13,7 @@ import { MobileBottomNav } from "./components/MobileBottomNav";
 // Code-split secondary pages for bundle optimization and instant initial load
 const AutonomousEngine = React.lazy(() => import("./pages/AutonomousEngine").then(m => ({ default: m.AutonomousEngine })));
 const EdgeCloudHybrid = React.lazy(() => import("./pages/EdgeCloudHybrid").then(m => ({ default: m.EdgeCloudHybrid })));
+const MLOpsStudio = React.lazy(() => import("./pages/MLOpsStudio").then(m => ({ default: m.MLOpsStudio })));
 const Ponds = React.lazy(() => import("./pages/Ponds").then(m => ({ default: m.Ponds })));
 const PondDetail = React.lazy(() => import("./pages/PondDetail").then(m => ({ default: m.PondDetail })));
 const WaterQuality = React.lazy(() => import("./pages/WaterQuality").then(m => ({ default: m.WaterQuality })));
@@ -32,40 +33,56 @@ const Settings = React.lazy(() => import("./pages/Settings").then(m => ({ defaul
 const Auth = React.lazy(() => import("./pages/Auth").then(m => ({ default: m.Auth })));
 
 const MainContent: React.FC = () => {
-  const { activePage } = useApp();
+  const { activePage, selectedPondId } = useApp();
+  const mainScrollRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTo({ top: 0 });
+    }
+  }, [activePage, selectedPondId]);
 
   return (
-    <div className="min-h-screen bg-[#F6F8F6] flex flex-col font-sans text-[#172820] antialiased selection:bg-[#E3F3E9] selection:text-[#174D39]">
+    <div className="app-shell grid grid-rows-[auto_minmax(0,1fr)] bg-[#F6F8F6] font-sans text-[#172820] antialiased selection:bg-[#E3F3E9] selection:text-[#174D39]">
+      {/* Fixed top header row */}
       <Navbar />
 
-      <div className="flex-1 flex max-w-[1600px] w-full mx-auto">
+      {/* Bounded remaining viewport height for independent sidebar and main content */}
+      <div className="min-h-0 min-w-0 flex w-full overflow-hidden relative">
         <Sidebar />
 
-        <main className="flex-1 p-3 sm:p-5 md:p-7 lg:p-8 pb-20 lg:pb-8 overflow-y-auto">
-          <ErrorBoundary>
-            <React.Suspense fallback={<PageLoadingSkeleton />}>
-              {activePage === "dashboard" && <Dashboard />}
-              {activePage === "autonomous" && <AutonomousEngine />}
-              {activePage === "edge-cloud" && <EdgeCloudHybrid />}
-              {activePage === "ponds" && <Ponds />}
-              {activePage === "pond-detail" && <PondDetail />}
-              {activePage === "water-quality" && <WaterQuality />}
-              {activePage === "climate" && <ClimateAdaptation />}
-              {activePage === "feeding" && <Feeding />}
-              {activePage === "aeration" && <Aeration />}
-              {activePage === "disease" && <DiseaseIntelligence />}
-              {activePage === "cv" && <ComputerVision />}
-              {activePage === "devices" && <IoTDevices />}
-              {activePage === "alerts" && <Alerts />}
-              {activePage === "analytics" && <Analytics />}
-              {activePage === "roi" && <ROIBusiness />}
-              {activePage === "farm-mgmt" && <FarmManagement />}
-              {activePage === "maintenance" && <Maintenance />}
-              {activePage === "reports" && <Reports />}
-              {activePage === "settings" && <Settings />}
-              {activePage === "auth" && <Auth />}
-            </React.Suspense>
-          </ErrorBoundary>
+        <main
+          ref={mainScrollRef}
+          id="main-content"
+          className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden app-scroll"
+        >
+          <div className="max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-8">
+            <ErrorBoundary>
+              <React.Suspense fallback={<PageLoadingSkeleton />}>
+                {activePage === "dashboard" && <Dashboard />}
+                {activePage === "autonomous" && <AutonomousEngine />}
+                {activePage === "edge-cloud" && <EdgeCloudHybrid />}
+                {activePage === "ponds" && <Ponds />}
+                {activePage === "pond-detail" && <PondDetail />}
+                {activePage === "water-quality" && <WaterQuality />}
+                {activePage === "climate" && <ClimateAdaptation />}
+                {activePage === "feeding" && <Feeding />}
+                {activePage === "aeration" && <Aeration />}
+                {activePage === "disease" && <DiseaseIntelligence />}
+                {activePage === "mlops" && <MLOpsStudio />}
+                {activePage === "cv" && <ComputerVision />}
+                {activePage === "devices" && <IoTDevices />}
+                {activePage === "alerts" && <Alerts />}
+                {activePage === "analytics" && <Analytics />}
+                {activePage === "roi" && <ROIBusiness />}
+                {activePage === "farm-mgmt" && <FarmManagement />}
+                {activePage === "maintenance" && <Maintenance />}
+                {activePage === "reports" && <Reports />}
+                {activePage === "settings" && <Settings />}
+                {activePage === "auth" && <Auth />}
+              </React.Suspense>
+            </ErrorBoundary>
+          </div>
         </main>
       </div>
 

@@ -20,18 +20,31 @@ ENV/
 env.bak/
 venv.bak/
 
-# SQLite & Local Databases
+# SQLite & Local Databases / Backups
 *.db
+*.db.*
+*.bak
 *.sqlite
 *.sqlite3
+*.sqlite-journal
 aquaintel.db
 backend/aquaintel.db
 
-# Node & Frontend Build
+# Keys, Tokens & Local Secrets (preserve .env.example and .env.demo.example)
+*.pem
+*.key
+*.p12
+*.pfx
+!.env.example
+!.env.demo.example
+
+# Node, Frontend & Mobile Build/Caches
 node_modules/
 frontend/node_modules/
 frontend/dist/
 frontend/dist-ssr/
+mobile/node_modules/
+mobile/.expo/
 frontend/.env.local
 frontend/.env.development.local
 frontend/.env.test.local
@@ -41,6 +54,10 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+
+# Compiled IoT Test Binaries
+iot/tests/test_safety_engine
+iot/tests/test_firmware_compilation
 
 # IDE & OS Files
 .vscode/
@@ -54,11 +71,17 @@ lerna-debug.log*
 .DS_Store
 Thumbs.db
 
-# Dataset Archives & Sensitive Data
+# Dataset Archives, Raw/Processed CV Datasets & Redundant Training Caches/Checkpoints
 *.zip
 *.tar.gz
 ai/data/disease/temp*/
-ai/data/disease/raw/real_farm_data_*.csv
-!ai/data/disease/raw/real_farm_data_template.csv
+ai/data/disease/raw/
+ai/data/disease/processed/
+ai/data/disease_images/
 ai/artifacts/*.joblib.bak
+ai/artifacts/vision/phase4d5_2/pretrained_cache/
+ai/artifacts/vision/phase4d5_2/experiments/
+ai/artifacts/vision/phase4d5_2/checkpoints/
+ai/artifacts/vision/phase4d5_2/configs/
+ai/artifacts/vision/phase4d5_2/.benchmark.lock
 

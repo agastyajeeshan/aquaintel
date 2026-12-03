@@ -1,0 +1,23 @@
+experiment_id: EXP_IMB2_GROUP_BALANCED
+architecture: resnet18
+input_size: 224
+batch_size: 32
+num_workers: 0
+stage1_epochs: 3
+stage2_epochs: 7
+stage3_epochs: 0
+stage1_lr: 0.001
+stage2_lr: 0.00015
+stage3_lr: 5e-05
+weight_decay: 0.0001
+dropout: 0.25
+early_stopping_patience: 5
+max_wall_clock_seconds: 900.0
+loss_type: cross_entropy
+sampler_type: group_balanced
+roi_mode: full_image
+augmentation_mode: conservative
+pretrained: true
+seed: 42
+target_task: disease_5class
+governance_classifications: ["RESEARCH_PROTOTYPE", "NON_CLINICAL", "TARGET_SPECIES_UNVALIDATED", "PRODUCTION_DEPLOYMENT_BLOCKED"]

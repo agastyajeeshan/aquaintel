@@ -1,0 +1,59 @@
+{
+  "sample_count": 1823,
+  "source_x_class": {
+    "ShrimpDiseaseImageBD_v3": {
+      "BLACK_GILL": 167,
+      "BLACK_GILL_AND_WSSV": 185,
+      "HEALTHY": 341,
+      "WSSV": 279,
+      "YELLOW_HEAD_DISEASE": 0
+    },
+    "TigerShrimpBD_v1": {
+      "BLACK_GILL": 33,
+      "BLACK_GILL_AND_WSSV": 0,
+      "HEALTHY": 360,
+      "WSSV": 416,
+      "YELLOW_HEAD_DISEASE": 42
+    }
+  },
+  "species_x_class": {
+    "PENAEUS_MONODON": {
+      "BLACK_GILL": 33,
+      "BLACK_GILL_AND_WSSV": 0,
+      "HEALTHY": 360,
+      "WSSV": 416,
+      "YELLOW_HEAD_DISEASE": 42
+    },
+    "UNKNOWN_SPECIES": {
+      "BLACK_GILL": 167,
+      "BLACK_GILL_AND_WSSV": 185,
+      "HEALTHY": 341,
+      "WSSV": 279,
+      "YELLOW_HEAD_DISEASE": 0
+    }
+  },
+  "modality_x_class": {
+    "FARM_SMARTPHONE_RGB": {
+      "BLACK_GILL": 33,
+      "BLACK_GILL_AND_WSSV": 0,
+      "HEALTHY": 360,
+      "WSSV": 416,
+      "YELLOW_HEAD_DISEASE": 42
+    },
+    "SMARTPHONE_RGB_FARM_AND_MARKET": {
+      "BLACK_GILL": 167,
+      "BLACK_GILL_AND_WSSV": 185,
+      "HEALTHY": 341,
+      "WSSV": 279,
+      "YELLOW_HEAD_DISEASE": 0
+    }
+  },
+  "cramers_v_source_vs_class": 0.4304,
+  "chi2_source_vs_class": 337.76,
+  "p_value": 7.709698570821539e-72,
+  "single_source_restricted_classes": {
+    "BLACK_GILL_AND_WSSV": "ShrimpDiseaseImageBD_v3",
+    "YELLOW_HEAD_DISEASE": "TigerShrimpBD_v1"
+  },
+  "scientific_implication": "Strong source-to-class coupling exists (YELLOW_HEAD_DISEASE occurs ONLY in TigerShrimpBD_v1 and BLACK_GILL_AND_WSSV occurs ONLY in ShrimpDiseaseImageBD_v3). Source-independent disease recognition CANNOT be established for source-exclusive classes with current v1 data."
+}

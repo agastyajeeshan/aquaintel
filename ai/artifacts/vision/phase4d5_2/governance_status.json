@@ -1,0 +1,16 @@
+{
+  "model_id": "AQUAINTEL-CV-DISEASE-RESEARCH-V1",
+  "model_version": "0.1.0-research",
+  "lifecycle_status": "EXPERIMENTAL",
+  "deployment_status": "OFFLINE",
+  "can_deploy_production": false,
+  "governance_classifications": [
+    "RESEARCH_PROTOTYPE",
+    "NON_CLINICAL",
+    "TARGET_SPECIES_UNVALIDATED",
+    "PRODUCTION_DEPLOYMENT_BLOCKED"
+  ],
+  "verified_vannamei_count": 0,
+  "lab_confirmed_count": 0,
+  "disclaimer": "EXPERIMENTAL RESEARCH PROTOTYPE ONLY (NON_CLINICAL / TARGET_SPECIES_UNVALIDATED / PRODUCTION_DEPLOYMENT_BLOCKED). Trained on Bangladesh Penaeus monodon and UNKNOWN_SPECIES visual-only datasets with 0 verified Litopenaeus vannamei and 0 PCR-confirmed images. Must NOT be used for pathogen diagnosis, veterinary treatment, or actuator automation."
+}

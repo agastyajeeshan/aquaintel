@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional, List
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -54,7 +54,7 @@ def get_sensors_health(db: Session = Depends(get_db)):
             "unit": s.unit,
             "current_value": sim_data["metrics"].get(s.sensor_type, {}).get("value", s.current_value),
             "status": effective_status,
-            "last_calibrated": (datetime.utcnow() - timedelta(days=14)).strftime("%Y-%m-%d"),
+            "last_calibrated": (datetime.now(timezone.utc) - timedelta(days=14)).strftime("%Y-%m-%d"),
             "signal_snr_db": 28.5
         })
     return health_list

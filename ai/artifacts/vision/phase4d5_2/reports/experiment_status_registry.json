@@ -1,0 +1,154 @@
+{
+  "EXP_OPT_EFFNET_B2": {
+    "status": "SKIPPED",
+    "updated_at_utc": "2026-12-03T10:12:38.807340+00:00",
+    "experiment_id": "EXP_OPT_EFFNET_B2",
+    "architecture": "efficientnet_b2",
+    "reason": "Optional architecture skipped under CPU wall-clock resource budget: EfficientNet-B0 requires ~229s/epoch in Stage 2 under sandboxed CPU fallback (mps_available=False)."
+  },
+  "BASE_MAJORITY_CLASS": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:53.766882+00:00",
+    "preserved_from_disk": false,
+    "val_macro_f1": 0.1105
+  },
+  "BASE_STRATIFIED_RANDOM": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:53.767592+00:00",
+    "preserved_from_disk": false,
+    "val_macro_f1": 0.2227
+  },
+  "BASE_COLOR_HIST_LOGREG": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:53.768157+00:00",
+    "preserved_from_disk": false,
+    "val_macro_f1": 0.5696
+  },
+  "EXP_A1_MNV3_SMALL": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:53.802286+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 8,
+    "val_macro_f1": 0.6736
+  },
+  "EXP_A2_MNV3_LARGE": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:53.875795+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 5,
+    "val_macro_f1": 0.682
+  },
+  "EXP_A3_EFFNET_B0": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:53.942592+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 4,
+    "val_macro_f1": 0.7194
+  },
+  "EXP_A4_RESNET18": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:54.072761+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 10,
+    "val_macro_f1": 0.7395
+  },
+  "EXP_IMB1_WEIGHTED_CE": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:54.204576+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 10,
+    "val_macro_f1": 0.7481
+  },
+  "EXP_IMB2_GROUP_BALANCED": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:54.341956+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 10,
+    "val_macro_f1": 0.7712
+  },
+  "EXP_IMB3_FOCAL_TOP2": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:54.403966+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 4,
+    "val_macro_f1": 0.6848
+  },
+  "EXP_B1_DEPLOYABLE_ROI": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:54.550070+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 10,
+    "val_macro_f1": 0.7358
+  },
+  "EXP_B2_MATCHED_FULL": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:54.581341+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 7,
+    "val_macro_f1": 0.6593
+  },
+  "EXP_B2_MATCHED_ORACLE_ROI": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:54.609238+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 7,
+    "val_macro_f1": 0.7081
+  },
+  "EXP_C1_BG_ROBUST": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:54.733397+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 10,
+    "val_macro_f1": 0.7705
+  },
+  "DIAG_BG_ONLY_BORDER": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:54.762533+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 7,
+    "val_macro_f1": 0.643
+  },
+  "DIAG_SOURCE_PRED_FULL": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:54.765898+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 6,
+    "val_macro_f1": 0.9969
+  },
+  "DIAG_SOURCE_PRED_ROI": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:54.768973+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 6,
+    "val_macro_f1": 0.963
+  },
+  "DIAG_HOLDOUT_TS_TO_SD": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:54.798425+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 7,
+    "val_macro_f1": 0.4193
+  },
+  "DIAG_HOLDOUT_SD_TO_TS": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:54.828642+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 7,
+    "val_macro_f1": 0.3907
+  },
+  "SHORTLIST_RESNET18_SEED123": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:12:54.975240+00:00",
+    "preserved_from_disk": true,
+    "completed_epochs": 12,
+    "val_macro_f1": 0.7562
+  },
+  "SHORTLIST_RESNET18_SEED2026": {
+    "status": "COMPLETED",
+    "updated_at_utc": "2026-12-03T10:15:46.067596+00:00",
+    "preserved_from_disk": false,
+    "resumed_from_checkpoint": true,
+    "completed_epochs": 12,
+    "val_macro_f1": 0.7451
+  }
+}

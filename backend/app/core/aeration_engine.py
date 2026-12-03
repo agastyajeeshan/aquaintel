@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, Any, List
 
 class AerationController:
@@ -30,8 +30,13 @@ class AerationController:
         mode: str = "SMART_HYSTERESIS",  # "SMART_HYSTERESIS", "MANUAL", "EMERGENCY"
         manual_target: str = None
     ) -> Dict[str, Any]:
-        now = datetime.utcnow()
-        seconds_in_current_state = (now - last_state_change).total_seconds() if last_state_change else 999999
+        now = datetime.now(timezone.utc)
+        if last_state_change:
+            if last_state_change.tzinfo is None:
+                last_state_change = last_state_change.replace(tzinfo=timezone.utc)
+            seconds_in_current_state = (now - last_state_change).total_seconds()
+        else:
+            seconds_in_current_state = 999999
 
         # Handle explicit MANUAL mode
         if mode == "MANUAL":

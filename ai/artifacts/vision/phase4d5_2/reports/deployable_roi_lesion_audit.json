@@ -1,0 +1,7 @@
+{
+  "annotated_images_evaluated": 114,
+  "total_yolo_lesion_boxes": 818,
+  "lesion_centers_inside_deployable_roi": 818,
+  "lesion_coverage_recall": 1.0,
+  "mean_roi_area_fraction": 0.6732
+}

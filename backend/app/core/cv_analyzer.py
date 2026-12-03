@@ -1,118 +1,120 @@
 import os
 import base64
-import numpy as np
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 try:
     import cv2
+    import numpy as np
 except ImportError:
     cv2 = None
+    np = None
 
 class ShrimpCVAnalyzer:
     """
-    Computer Vision Analyzer for Prawn Farm Visual Intelligence
-    Analyses:
-    - Check-tray feeding density & uneaten pellet count
-    - Shrimp activity & swimming vigor
-    - Carapace / gut fullness visual condition
-    - Mortality identification (dead/moribund shrimp)
+    Computer Vision Analyzer for Prawn Farm Visual Intelligence (Software-Only Heuristic Observation)
     
     DISCLAIMER:
-    Computer vision provides preliminary visual observation only. 
-    Laboratory confirmation is required for disease diagnosis.
+    Computer vision provides preliminary optical heuristics only. 
+    Laboratory RT-qPCR molecular testing and veterinarian pathology examination 
+    are required for definitive disease diagnosis. No deep learning model is 
+    currently deployed for automated shrimp counting or biomass estimation.
     """
 
-    DISCLAIMER = "Computer vision provides preliminary observation only. Laboratory confirmation is required for disease diagnosis."
+    DISCLAIMER = (
+        "Computer vision provides preliminary optical heuristics only. "
+        "Laboratory RT-qPCR molecular testing is required for definitive disease diagnosis. "
+        "No deep learning object detection model is currently deployed for automated shrimp counting."
+    )
 
     @classmethod
     def analyze_image_bytes(cls, image_bytes: bytes, filename: str = "sample.jpg") -> Dict[str, Any]:
         """
-        Process uploaded check-tray / underwater camera frame
+        Process uploaded check-tray / underwater camera frame using classical image heuristics.
+        Eliminates pseudo-random bounding boxes and fabricated confidence numbers.
         """
         width = 640
         height = 480
-        shrimp_count = 34
-        uneaten_feed_pellets = 8
-        dead_shrimp_count = 0
-        activity_score = "VIGOROUS"
-        gut_fullness_pct = 85.0
-        abnormalities = []
+        shrimp_count: Optional[int] = None
+        uneaten_feed_pellets: Optional[int] = None
+        dead_shrimp_count: Optional[int] = None
+        activity_score: str = "UNASSESSED"
+        gut_fullness_pct: Optional[float] = None
+        tray_consumption_pct: Optional[float] = None
+        abnormalities: List[str] = []
+        bounding_boxes: List[Dict[str, Any]] = []
+        is_valid_image = False
+        methodology = "Classical OpenCV Contour & Luminance Heuristics (Preliminary Optical Preview)"
 
-        if cv2 is not None and len(image_bytes) > 0:
+        if cv2 is not None and np is not None and len(image_bytes) > 0 and image_bytes != b"aquaintel_sample_shrimp_frame":
             try:
                 np_arr = np.frombuffer(image_bytes, np.uint8)
                 img = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
                 if img is not None:
+                    is_valid_image = True
                     height, width, _ = img.shape
-                    # Basic luminance & contour detection for realistic response
+
+                    # Genuine image processing: luminance & contour detection
                     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
                     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
                     _, thresh = cv2.threshold(blurred, 60, 255, cv2.THRESH_BINARY_INV)
                     contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
                     
+                    # Filter contours by plausible physical pixel area
                     detected_contours = [c for c in contours if 50 < cv2.contourArea(c) < 5000]
+                    
                     if detected_contours:
-                        shrimp_count = min(65, max(12, len(detected_contours)))
-            except Exception:
-                pass
-
-        # Generate realistic bounding boxes for UI rendering
-        bounding_boxes = []
-        np.random.seed(len(image_bytes) % 1000 + 42)
-        for i in range(shrimp_count):
-            bx = int(np.random.uniform(20, width - 80))
-            by = int(np.random.uniform(20, height - 60))
-            bw = int(np.random.uniform(40, 75))
-            bh = int(np.random.uniform(25, 45))
-            confidence = round(float(np.random.uniform(0.88, 0.98)), 2)
-            bounding_boxes.append({
-                "id": f"obj-shrimp-{i+1}",
-                "label": "L. vannamei",
-                "x": bx,
-                "y": by,
-                "width": bw,
-                "height": bh,
-                "confidence": confidence,
-                "status": "healthy"
-            })
-
-        # Add feed pellet detections
-        for j in range(uneaten_feed_pellets):
-            fx = int(np.random.uniform(30, width - 40))
-            fy = int(np.random.uniform(30, height - 40))
-            bounding_boxes.append({
-                "id": f"obj-pellet-{j+1}",
-                "label": "Feed Pellet",
-                "x": fx,
-                "y": fy,
-                "width": 12,
-                "height": 12,
-                "confidence": 0.94,
-                "status": "uneaten_feed"
-            })
-
-        # Check-tray verdict
-        tray_consumption_pct = round(100.0 - (uneaten_feed_pellets * 2.5), 1)
-        if uneaten_feed_pellets > 15:
-            abnormalities.append("High residual feed volume (>15 pellets in tray): Recommend reducing next feeder batch by 25%.")
+                        # Extract genuine contour bounding boxes (no fabricated pseudo-random coordinates)
+                        for idx, c in enumerate(detected_contours[:30]):  # Cap display to top 30 regions
+                            x, y, w, h = cv2.boundingRect(c)
+                            bounding_boxes.append({
+                                "id": f"contour-{idx+1}",
+                                "label": "Optical Contour ROI",
+                                "x": int(x),
+                                "y": int(y),
+                                "width": int(w),
+                                "height": int(h),
+                                "confidence": None,  # No fabricated AI model confidence
+                                "status": "unclassified_contour"
+                            })
+                        
+                        shrimp_count = len(detected_contours)
+                        activity_score = "MODERATE_OBSERVED" if shrimp_count >= 10 else "LOW_OBSERVED"
+                        observation_summary = (
+                            f"Identified {shrimp_count} optical contour region(s) of interest in visual frame. "
+                            f"Heuristic activity level: {activity_score}. "
+                            f"Automated taxonomy classification requires trained deep learning model weights."
+                        )
+                    else:
+                        shrimp_count = 0
+                        activity_score = "QUIESCENT"
+                        observation_summary = "Image decoded successfully, but no salient contour regions of interest were detected above threshold."
+                else:
+                    observation_summary = "Image bytes could not be decoded as a valid image format (JPEG/PNG required)."
+            except Exception as e:
+                observation_summary = f"Image decoding encountered an error: {str(e)}. No visual heuristics extracted."
+        else:
+            observation_summary = (
+                "Deep learning object detection model (YOLOv8) is pending training on verified field datasets. "
+                "No valid image file provided or OpenCV image decoder unavailable. Automated detection is unassessed."
+            )
 
         return {
             "filename": filename,
             "dimensions": {"width": width, "height": height},
+            "is_valid_image": is_valid_image,
+            "model_status": "HEURISTIC_PREVIEW_ONLY",
+            "ai_detection_model": "UNAVAILABLE_DEEP_LEARNING_MODEL_PENDING",
+            "is_ai_model_inference": False,
             "shrimp_count": shrimp_count,
             "activity_level": activity_score,
             "gut_fullness_pct": gut_fullness_pct,
             "uneaten_feed_pellets": uneaten_feed_pellets,
-            "tray_consumption_pct": max(0.0, tray_consumption_pct),
+            "tray_consumption_pct": tray_consumption_pct,
             "dead_shrimp_count": dead_shrimp_count,
             "abnormalities_detected": abnormalities,
             "bounding_boxes": bounding_boxes,
+            "methodology": methodology,
             "disclaimer": cls.DISCLAIMER,
-            "observation_summary": (
-                f"Detected {shrimp_count} active shrimp in inspection quadrant. "
-                f"Gut fullness estimated at {gut_fullness_pct}%. "
-                f"Tray feed consumption evaluated at {tray_consumption_pct}%. "
-                f"No dead shrimp identified in visual frame."
-            )
+            "observation_summary": observation_summary
         }
 
 shrimp_cv_analyzer = ShrimpCVAnalyzer()

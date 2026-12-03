@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
@@ -44,12 +44,21 @@ def get_all_ponds(
         
         # Max disease risk
         predictions = db.query(DiseasePrediction).filter(DiseasePrediction.pond_id == p.id).all()
-        max_disease_risk = "LOW"
-        max_score = 0
-        for pred in predictions:
-            if pred.risk_score > max_score:
-                max_score = pred.risk_score
-                max_disease_risk = pred.risk_level
+        if not predictions:
+            max_disease_risk = "UNKNOWN"
+            max_score = 0
+        else:
+            assessed_preds = [pred for pred in predictions if pred.risk_level != "UNKNOWN"]
+            if not assessed_preds:
+                max_disease_risk = "UNKNOWN"
+                max_score = 0
+            else:
+                max_score = 0
+                max_disease_risk = "LOW"
+                for pred in assessed_preds:
+                    if pred.risk_score > max_score:
+                        max_score = pred.risk_score
+                        max_disease_risk = pred.risk_level
 
         # If simulated event is active, update status
         effective_status = sim_data["status"]
@@ -120,7 +129,7 @@ def get_pond_detail(
     sim_data = iot_simulator.generate_current_pond_readings(pond.id)
 
     # Calculate date range
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     hours_map = {"6h": 6, "24h": 24, "7d": 168, "30d": 720}
     hours_back = hours_map.get(time_range, 24)
     start_time = now - timedelta(hours=hours_back)
@@ -258,7 +267,7 @@ def get_pond_detail(
         "timestamp": ae.timestamp.isoformat() if ae.timestamp else None
     } for ae in aeration_logs]
 
-    # Backend-calculated NH3 (Emerson-Trussell formulation)
+    # Backend-calculated NH3 (Emerson et al. 1975 & Bower & Bidwell 1978 formulation)
     m = sim_data["metrics"]
     est_nh3 = PondPredictiveEngine.calculate_unionized_nh3(
         tan_mg_l=m["ammonia"]["value"],
@@ -269,8 +278,12 @@ def get_pond_detail(
     enriched_metrics = dict(m)
     enriched_metrics["estimated_nh3"] = {
         "value": est_nh3,
-        "unit": "mg/L",
-        "status": "CRITICAL" if est_nh3 > 0.05 else ("WARNING" if est_nh3 > 0.025 else "NORMAL"),
+        "unit": "mg/L NH3-N",
+        "status": (
+            "CRITICAL" if est_nh3 is not None and est_nh3 > 0.05
+            else ("WARNING" if est_nh3 is not None and est_nh3 > 0.025
+            else ("NORMAL" if est_nh3 is not None else "UNAVAILABLE"))
+        ),
         "calculated": True
     }
 

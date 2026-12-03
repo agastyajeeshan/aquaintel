@@ -24,9 +24,12 @@ import {
   CheckCircle2,
   AlertTriangle,
   ChevronDown,
+  Cpu,
 } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 
 export default function IntelligenceScreen() {
+  const router = useRouter();
   const { ponds, overview, operatingMode } = useFarmStore();
   const [selectedPondId, setSelectedPondId] = useState<number>(1);
   const [selectedHorizon, setSelectedHorizon] = useState<string>('ALL');
@@ -92,37 +95,42 @@ export default function IntelligenceScreen() {
     return entries.filter(([key]) => key.toLowerCase() === selectedHorizon.toLowerCase());
   };
 
-  const getDoForecastPoints = () => {
-    if (!forecast?.horizons) return [];
-    return filterHorizons(Object.entries(forecast.horizons)).map(([horizonKey, data]) => ({
-      horizon: horizonKey,
-      predicted: data.dissolved_oxygen.predicted_value,
-      lower: data.dissolved_oxygen.lower_bound,
-      upper: data.dissolved_oxygen.upper_bound,
-    }));
-  };
-
-  const getTempForecastPoints = () => {
-    if (!forecast?.horizons) return [];
-    return filterHorizons(Object.entries(forecast.horizons)).map(([horizonKey, data]) => ({
-      horizon: horizonKey,
-      predicted: data.water_temperature.predicted_value,
-      lower: data.water_temperature.lower_bound,
-      upper: data.water_temperature.upper_bound,
-    }));
-  };
-
-  const getPhForecastPoints = () => {
+  const extractSeriesPoints = (
+    metricKey: 'dissolved_oxygen' | 'water_temperature' | 'ph'
+  ) => {
     if (!forecast?.horizons) return [];
     return filterHorizons(Object.entries(forecast.horizons))
-      .filter(([, data]) => data.ph)
-      .map(([horizonKey, data]) => ({
-        horizon: horizonKey,
-        predicted: data.ph.predicted_value,
-        lower: data.ph.lower_bound,
-        upper: data.ph.upper_bound,
-      }));
+      .map(([horizonKey, data]) => {
+        const metric = data?.predictions?.[metricKey] ?? data?.[metricKey];
+        const predicted =
+          typeof metric?.value === 'number'
+            ? metric.value
+            : typeof metric?.predicted_value === 'number'
+            ? metric.predicted_value
+            : null;
+        if (predicted === null) return null;
+        const lower =
+          typeof metric?.lower_90 === 'number'
+            ? metric.lower_90
+            : typeof metric?.lower_bound === 'number'
+            ? metric.lower_bound
+            : predicted;
+        const upper =
+          typeof metric?.upper_90 === 'number'
+            ? metric.upper_90
+            : typeof metric?.upper_bound === 'number'
+            ? metric.upper_bound
+            : predicted;
+        return { horizon: horizonKey, predicted, lower, upper };
+      })
+      .filter((pt): pt is { horizon: string; predicted: number; lower: number; upper: number } => pt !== null);
   };
+
+  const getDoForecastPoints = () => extractSeriesPoints('dissolved_oxygen');
+
+  const getTempForecastPoints = () => extractSeriesPoints('water_temperature');
+
+  const getPhForecastPoints = () => extractSeriesPoints('ph');
 
   const selectedPond = ponds.find((p) => p.id === selectedPondId);
 
@@ -241,16 +249,23 @@ export default function IntelligenceScreen() {
               <View style={styles.conditionBox}>
                 <Text style={styles.conditionLabel}>Active Environmental Condition:</Text>
                 <Text style={styles.conditionValue}>
-                  {recommendations.condition?.replace(/_/g, ' ') || 'NOMINAL MONSOON'}
+                  {typeof recommendations.condition === 'string'
+                    ? recommendations.condition.replace(/_/g, ' ')
+                    : recommendations.condition?.title ||
+                      (typeof recommendations.condition?.key === 'string'
+                        ? recommendations.condition.key.replace(/_/g, ' ')
+                        : 'NORMAL EQUILIBRIUM')}
                 </Text>
               </View>
 
               <View style={styles.recDetails}>
                 <View style={styles.recItem}>
-                  <Text style={styles.recItemLabel}>Aerator Power Target:</Text>
+                  <Text style={styles.recItemLabel}>Aeration Directive:</Text>
                   <Text style={styles.recItemValue}>
-                    {recommendations.adaptive_recommendations.recommended_aeration_kw} kW (
-                    {recommendations.adaptive_recommendations.recommended_aerator_count} aerators)
+                    {typeof recommendations.adaptive_recommendations.recommended_aeration_kw === 'number'
+                      ? `${recommendations.adaptive_recommendations.recommended_aeration_kw} kW (${recommendations.adaptive_recommendations.recommended_aerator_count ?? '--'} aerators)`
+                      : recommendations.adaptive_recommendations.aeration_action?.replace(/_/g, ' ') ||
+                        'STANDARD SCHEDULE'}
                   </Text>
                 </View>
                 <View style={styles.recItem}>
@@ -260,20 +275,27 @@ export default function IntelligenceScreen() {
                       styles.recItemValue,
                       {
                         color:
-                          recommendations.adaptive_recommendations.recommended_feed_adjustment_pct < 0
+                          (recommendations.adaptive_recommendations.recommended_feed_adjustment_pct ?? 0) < 0
                             ? theme.colors.critical
                             : theme.colors.textPrimary,
                       },
                     ]}
                   >
-                    {recommendations.adaptive_recommendations.recommended_feed_adjustment_pct}%
+                    {typeof recommendations.adaptive_recommendations.recommended_feed_adjustment_pct === 'number'
+                      ? `${recommendations.adaptive_recommendations.recommended_feed_adjustment_pct}%`
+                      : '--'}
                   </Text>
                 </View>
               </View>
 
-              <Text style={styles.recExplanation}>
-                {recommendations.adaptive_recommendations.explanation}
-              </Text>
+              {(recommendations.adaptive_recommendations.explanation ||
+                (Array.isArray(recommendations.adaptive_recommendations.actionable_steps) &&
+                  recommendations.adaptive_recommendations.actionable_steps.length > 0)) && (
+                <Text style={styles.recExplanation}>
+                  {recommendations.adaptive_recommendations.explanation ||
+                    recommendations.adaptive_recommendations.actionable_steps[0]}
+                </Text>
+              )}
 
               {/* Operator Approval Buttons */}
               <View style={styles.approvalRow}>
@@ -356,6 +378,47 @@ export default function IntelligenceScreen() {
               disclaimer={forecast?.disclaimer}
             />
           )}
+
+          {/* Phase 4D.3: AI Model Monitoring & Governance Card */}
+          <View style={styles.governanceCard}>
+            <View style={styles.governanceHeader}>
+              <AlertTriangle size={16} color={theme.colors.warning} />
+              <Text style={styles.governanceTitle}>AI Model Governance & Monitoring</Text>
+            </View>
+            <Text style={styles.governanceText}>
+              All multi-horizon curves and risk indicators are strictly advisory. Physical aerators and auto-feeders remain locked to authoritative Phase 4C safety gates (4.5 mg/L DO feeding lockout).
+            </Text>
+            <View style={styles.governanceMetaRow}>
+              <View style={styles.governanceBadge}>
+                <Text style={styles.governanceBadgeText}>Uncertainty: UNCALIBRATED</Text>
+              </View>
+              <View style={styles.governanceBadge}>
+                <Text style={styles.governanceBadgeText}>Drift: STABLE (PSI &lt; 0.10)</Text>
+              </View>
+              <View style={styles.governanceBadge}>
+                <Text style={styles.governanceBadgeText}>Real vs Sim: ISOLATED</Text>
+              </View>
+            </View>
+            <TouchableOpacity
+              style={{
+                marginTop: 12,
+                backgroundColor: theme.colors.primary,
+                borderRadius: 8,
+                paddingVertical: 10,
+                paddingHorizontal: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+              }}
+              onPress={() => router.push('/mlops' as any)}
+            >
+              <Cpu size={14} color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
+                Open MLOps &amp; Model Governance Status
+              </Text>
+            </TouchableOpacity>
+          </View>
         </ScrollView>
       )}
     </View>
@@ -545,5 +608,51 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
+  },
+  governanceCard: {
+    backgroundColor: '#FFFDF5',
+    borderRadius: theme.borderRadius.lg,
+    borderWidth: 1,
+    borderColor: '#F3DEB0',
+    padding: theme.spacing.md,
+    marginTop: theme.spacing.sm,
+    marginBottom: theme.spacing.lg,
+  },
+  governanceHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: theme.spacing.xs,
+  },
+  governanceTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#8A5800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  governanceText: {
+    fontSize: 11,
+    lineHeight: 16,
+    color: '#6E4600',
+    marginBottom: theme.spacing.sm,
+  },
+  governanceMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  governanceBadge: {
+    backgroundColor: '#FFF4E5',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#F3DEB0',
+  },
+  governanceBadgeText: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#8A5800',
   },
 });

@@ -11,10 +11,12 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
 from ..database import get_db
-from ..models import Farm, Pond, Sensor, ClimateAdaptationEvent, WeatherObservation, WeatherForecast
+from ..models import Farm, Pond, Sensor, ClimateAdaptationEvent, WeatherObservation, WeatherForecast, User, AuditLog
 from ..core.weather_service import weather_service, WeatherData
 from ..core.climate_engine import climate_engine
 from ..core.predictive_models import PondPredictiveEngine
+from ..core.security import get_current_user_optional, resolve_and_verify_farm
+from ..config import settings as app_settings
 
 router = APIRouter(prefix="/climate", tags=["Climate Adaptation & Predictive Intelligence"])
 
@@ -176,22 +178,40 @@ def get_pond_climate_recommendations(pond_id: int, db: Session = Depends(get_db)
 def approve_climate_recommendation(
     pond_id: int,
     approval: OperatorApprovalRequest,
+    current_user: Optional[User] = Depends(get_current_user_optional),
     db: Session = Depends(get_db)
 ):
     """
     Enforces operator sign-off before physical feed rate or aeration schedule overrides take effect.
-    Logs event to ClimateAdaptationEvent table.
+    Logs event to ClimateAdaptationEvent table and AuditLog.
+    Requires authenticated operator, manager, or admin privileges outside demo mode.
     """
+    if not app_settings.DEMO_MODE:
+        if not current_user:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        if current_user.role not in ["ADMIN", "FARM_MANAGER", "OPERATOR"]:
+            raise HTTPException(status_code=403, detail="Not authorized to approve climate actions")
+        resolve_and_verify_farm(current_user, db, pond_id=pond_id)
+    else:
+        if current_user:
+            if current_user.role == "DEMO_VIEWER":
+                raise HTTPException(status_code=403, detail="Demo viewer cannot approve operational actions")
+            if current_user.role not in ["ADMIN", "FARM_MANAGER", "OPERATOR"]:
+                raise HTTPException(status_code=403, detail="Not authorized to approve climate actions")
+            resolve_and_verify_farm(current_user, db, pond_id=pond_id)
+
     pond = db.query(Pond).filter(Pond.id == pond_id).first()
     if not pond:
         raise HTTPException(status_code=404, detail="Pond not found")
+
+    operator_name = current_user.username if current_user else "Authorized Operator"
 
     event = ClimateAdaptationEvent(
         pond_id=pond_id,
         condition_key="OPERATOR_APPROVAL",
         title=f"Operator Sign-off: {approval.action_type}",
         severity="NORMAL",
-        detected_stressors=[f"Action {approval.action_type} approved by operator with notes: {approval.notes or 'None'}"],
+        detected_stressors=[f"Action {approval.action_type} approved by operator ({operator_name}) with notes: {approval.notes or 'None'}"],
         aeration_action="CONFIRMED",
         feeding_action="CONFIRMED",
         feed_adjustment_pct=0.0,
@@ -199,6 +219,14 @@ def approve_climate_recommendation(
         operator_approved=True
     )
     db.add(event)
+    db.add(AuditLog(
+        user_id=current_user.id if current_user else None,
+        username=operator_name,
+        action="CLIMATE_ACTION_APPROVED",
+        resource_type="CLIMATE_ACTION",
+        resource_id=str(pond_id),
+        details={"action_type": approval.action_type, "notes": approval.notes}
+    ))
     db.commit()
 
     return {

@@ -1,0 +1,101 @@
+{
+  "total_validation_errors": 58,
+  "gallery_samples": [
+    {
+      "category": "CORRECT",
+      "sample_id": "TSBD_03582",
+      "true_label": "BLACK_GILL",
+      "predicted_label": "BLACK_GILL",
+      "max_confidence": 0.9929,
+      "source_dataset": "TigerShrimpBD_v1",
+      "border_attention_fraction": 0.2678
+    },
+    {
+      "category": "CORRECT",
+      "sample_id": "TSBD_03591",
+      "true_label": "BLACK_GILL",
+      "predicted_label": "BLACK_GILL",
+      "max_confidence": 0.9668,
+      "source_dataset": "TigerShrimpBD_v1",
+      "border_attention_fraction": 0.2219
+    },
+    {
+      "category": "MISCLASSIFIED",
+      "sample_id": "TSBD_03588",
+      "true_label": "BLACK_GILL",
+      "predicted_label": "WSSV",
+      "max_confidence": 0.9514,
+      "source_dataset": "TigerShrimpBD_v1",
+      "border_attention_fraction": 0.5128
+    },
+    {
+      "category": "MISCLASSIFIED",
+      "sample_id": "TSBD_03607",
+      "true_label": "BLACK_GILL",
+      "predicted_label": "WSSV",
+      "max_confidence": 0.621,
+      "source_dataset": "TigerShrimpBD_v1",
+      "border_attention_fraction": 0.3388
+    },
+    {
+      "category": "MISCLASSIFIED",
+      "sample_id": "TSBD_03609",
+      "true_label": "BLACK_GILL",
+      "predicted_label": "WSSV",
+      "max_confidence": 0.9836,
+      "source_dataset": "TigerShrimpBD_v1",
+      "border_attention_fraction": 0.4072
+    },
+    {
+      "category": "MISCLASSIFIED",
+      "sample_id": "TSBD_03668",
+      "true_label": "HEALTHY",
+      "predicted_label": "YELLOW_HEAD_DISEASE",
+      "max_confidence": 0.4475,
+      "source_dataset": "TigerShrimpBD_v1",
+      "border_attention_fraction": 0.5082
+    },
+    {
+      "category": "MINORITY_YHD",
+      "sample_id": "TSBD_04532",
+      "true_label": "YELLOW_HEAD_DISEASE",
+      "predicted_label": "BLACK_GILL",
+      "max_confidence": 0.9846,
+      "source_dataset": "TigerShrimpBD_v1",
+      "border_attention_fraction": 0.3216
+    },
+    {
+      "category": "MINORITY_YHD",
+      "sample_id": "TSBD_04539",
+      "true_label": "YELLOW_HEAD_DISEASE",
+      "predicted_label": "YELLOW_HEAD_DISEASE",
+      "max_confidence": 0.8721,
+      "source_dataset": "TigerShrimpBD_v1",
+      "border_attention_fraction": 0.2935
+    },
+    {
+      "category": "LOW_CONFIDENCE",
+      "sample_id": "SDIBD_06371",
+      "true_label": "BLACK_GILL_AND_WSSV",
+      "predicted_label": "BLACK_GILL_AND_WSSV",
+      "max_confidence": 0.315,
+      "source_dataset": "ShrimpDiseaseImageBD_v3",
+      "border_attention_fraction": 0.3875
+    },
+    {
+      "category": "LOW_CONFIDENCE",
+      "sample_id": "SDIBD_06221",
+      "true_label": "WSSV",
+      "predicted_label": "BLACK_GILL",
+      "max_confidence": 0.3482,
+      "source_dataset": "ShrimpDiseaseImageBD_v3",
+      "border_attention_fraction": 0.2801
+    }
+  ],
+  "cause_counts": {
+    "AMBIGUOUS_VISUAL_SYMPTOMS_OR_BACKGROUND_CUE": 28,
+    "SEVERE_MINORITY_IMBALANCE_AND_SOURCE_CONFOUNDING": 2,
+    "MULTIPLE_CONDITIONS_OR_BLUE_TRAY_SHORTCUT": 19,
+    "COOCCURRENCE_SINGLE_CONDITION_CONFUSION": 9
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "model_id": "AQUAINTEL-CV-DISEASE-RESEARCH-V1",
+  "model_version": "0.1.0-research",
+  "architecture": "resnet18",
+  "num_classes": 5,
+  "weights_format": "safetensors",
+  "weights_filename": "model.safetensors",
+  "weights_sha256": "f85582db09b2659e67472a33c23ce0b1c7e6babef8d39673963404eb60311be5",
+  "weights_size_bytes": 44765628,
+  "total_params": 11179077,
+  "trainable_params_at_save": 11179077,
+  "pretrained_provenance": {
+    "architecture": "resnet18",
+    "weight_identifier": "ResNet18_Weights.IMAGENET1K_V1",
+    "official_url": "https://download.pytorch.org/models/resnet18-f37072fd.pth",
+    "license": "https://github.com/pytorch/vision/tree/main/references/classification#resnet",
+    "pretraining_dataset": "ImageNet-1K",
+    "num_imagenet_classes": 1000,
+    "cached_relpath": "ai/artifacts/vision/phase4d5_2/pretrained_cache/hub/checkpoints/resnet18-f37072fd.pth",
+    "size_bytes": 46830571,
+    "sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec",
+    "param_count": 11689512,
+    "torch_version": "2.15.0",
+    "torchvision_version": "0.29.2",
+    "acquired_at_utc": "2026-12-02T13:42:59.461858+00:00"
+  }
+}

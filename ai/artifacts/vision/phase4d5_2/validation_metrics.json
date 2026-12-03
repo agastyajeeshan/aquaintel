@@ -1,0 +1,129 @@
+{
+  "sample_count": 325,
+  "present_class_count": 5,
+  "accuracy": 0.8215,
+  "balanced_accuracy": 0.7858,
+  "macro_precision": 0.7622,
+  "macro_recall": 0.7858,
+  "macro_f1": 0.7712,
+  "weighted_f1": 0.8264,
+  "macro_ovr_roc_auc": 0.9473,
+  "macro_ovr_pr_auc": 0.7928,
+  "nll": 0.4935,
+  "brier_score": 0.2618,
+  "confusion_matrix": [
+    [
+      114,
+      2,
+      7,
+      1,
+      0
+    ],
+    [
+      1,
+      100,
+      6,
+      0,
+      16
+    ],
+    [
+      8,
+      4,
+      22,
+      0,
+      3
+    ],
+    [
+      0,
+      0,
+      1,
+      7,
+      0
+    ],
+    [
+      0,
+      5,
+      4,
+      0,
+      24
+    ]
+  ],
+  "class_names": [
+    "HEALTHY",
+    "WSSV",
+    "BLACK_GILL",
+    "YELLOW_HEAD_DISEASE",
+    "BLACK_GILL_AND_WSSV"
+  ],
+  "per_class": {
+    "HEALTHY": {
+      "precision": 0.9268,
+      "recall": 0.9194,
+      "f1": 0.9231,
+      "support": 124,
+      "tp": 114,
+      "recall_wilson_95ci": [
+        0.8579,
+        0.9556
+      ]
+    },
+    "WSSV": {
+      "precision": 0.9009,
+      "recall": 0.813,
+      "f1": 0.8547,
+      "support": 123,
+      "tp": 100,
+      "recall_wilson_95ci": [
+        0.735,
+        0.872
+      ]
+    },
+    "BLACK_GILL": {
+      "precision": 0.55,
+      "recall": 0.5946,
+      "f1": 0.5714,
+      "support": 37,
+      "tp": 22,
+      "recall_wilson_95ci": [
+        0.4349,
+        0.7365
+      ]
+    },
+    "YELLOW_HEAD_DISEASE": {
+      "precision": 0.875,
+      "recall": 0.875,
+      "f1": 0.875,
+      "support": 8,
+      "tp": 7,
+      "recall_wilson_95ci": [
+        0.5291,
+        0.9776
+      ]
+    },
+    "BLACK_GILL_AND_WSSV": {
+      "precision": 0.5581,
+      "recall": 0.7273,
+      "f1": 0.6316,
+      "support": 33,
+      "tp": 24,
+      "recall_wilson_95ci": [
+        0.5578,
+        0.8493
+      ]
+    }
+  },
+  "roc_auc_ovr": {
+    "HEALTHY": 0.9835,
+    "WSSV": 0.969,
+    "BLACK_GILL": 0.8923,
+    "YELLOW_HEAD_DISEASE": 0.942,
+    "BLACK_GILL_AND_WSSV": 0.9499
+  },
+  "pr_auc_ovr": {
+    "HEALTHY": 0.9769,
+    "WSSV": 0.9516,
+    "BLACK_GILL": 0.5506,
+    "YELLOW_HEAD_DISEASE": 0.8815,
+    "BLACK_GILL_AND_WSSV": 0.6034
+  }
+}

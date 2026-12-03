@@ -727,36 +727,36 @@ export const Dashboard: React.FC = () => {
                     <span className="text-[10px] text-[#68776F] block font-medium">DO</span>
                     <span
                       className={`font-black tabular-nums ${
-                        p.water_quality.do < 3.8
+                        typeof p.water_quality?.do === "number" && p.water_quality.do < 3.8
                           ? "text-[#C84040]"
-                          : p.water_quality.do < 4.8
+                          : typeof p.water_quality?.do === "number" && p.water_quality.do < 4.8
                           ? "text-[#B7791F]"
                           : "text-[#172820]"
                       }`}
                     >
-                      {p.water_quality.do} <span className="text-[10px] font-normal text-[#68776F]">mg/L</span>
+                      {p.water_quality?.do ?? "--"} <span className="text-[10px] font-normal text-[#68776F]">mg/L</span>
                     </span>
                   </div>
                   <div>
                     <span className="text-[10px] text-[#68776F] block font-medium">TEMP</span>
                     <span className="font-bold text-[#172820] tabular-nums">
-                      {p.water_quality.temperature} <span className="text-[10px] font-normal text-[#68776F]">°C</span>
+                      {p.water_quality?.temperature ?? "--"} <span className="text-[10px] font-normal text-[#68776F]">°C</span>
                     </span>
                   </div>
                   <div>
                     <span className="text-[10px] text-[#68776F] block font-medium">pH</span>
                     <span className="font-bold text-[#172820] tabular-nums">
-                      {p.water_quality.ph}
+                      {p.water_quality?.ph ?? "--"}
                     </span>
                   </div>
                   <div>
                     <span className="text-[10px] text-[#68776F] block font-medium">TAN</span>
                     <span
                       className={`font-bold tabular-nums ${
-                        p.water_quality.ammonia > 0.10 ? "text-[#C84040]" : "text-[#172820]"
+                        typeof p.water_quality?.ammonia === "number" && p.water_quality.ammonia > 0.10 ? "text-[#C84040]" : "text-[#172820]"
                       }`}
                     >
-                      {p.water_quality.ammonia} <span className="text-[10px] font-normal text-[#68776F]">mg/L</span>
+                      {p.water_quality?.ammonia ?? "--"} <span className="text-[10px] font-normal text-[#68776F]">mg/L</span>
                     </span>
                   </div>
                 </div>

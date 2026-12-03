@@ -18,9 +18,9 @@ import {
   FileText,
   Settings,
   CloudSun,
-  ShieldAlert,
   Bot,
   Network,
+  Cpu,
   X,
   Waves,
 } from "lucide-react";
@@ -52,6 +52,7 @@ const navGroups: NavGroup[] = [
       { id: "feeding", label: "Smart Feeding", icon: UtensilsCrossed },
       { id: "aeration", label: "Automated Aeration", icon: Wind },
       { id: "disease", label: "Disease Intelligence", icon: Microscope, badge: "AI" },
+      { id: "mlops", label: "MLOps & Retraining", icon: Cpu, badge: "4D.4" },
       { id: "cv", label: "Computer Vision", icon: Camera },
     ],
   },
@@ -98,12 +99,12 @@ export const Sidebar: React.FC = () => {
 
       {/* Sidebar / Off-Canvas Drawer */}
       <aside
-        className={`fixed lg:static top-0 left-0 bottom-0 z-50 lg:z-auto w-72 lg:w-64 bg-white border-r border-[#E3EAE5] flex flex-col shrink-0 min-h-[calc(100vh-4rem)] shadow-2xl lg:shadow-[0_2px_8px_rgba(30,60,45,0.02)] transition-transform duration-300 ease-in-out ${
+        className={`fixed inset-y-0 left-0 z-50 lg:static lg:z-auto h-full min-h-0 w-72 lg:w-64 bg-white border-r border-[#E3EAE5] flex flex-col shrink-0 overflow-hidden shadow-2xl lg:shadow-none transition-transform duration-300 ease-in-out ${
           isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
         {/* Mobile Drawer Header with Close Button */}
-        <div className="lg:hidden flex items-center justify-between p-4 border-b border-[#E3EAE5] bg-[#F6F8F6]">
+        <div className="lg:hidden shrink-0 flex items-center justify-between p-4 border-b border-[#E3EAE5] bg-[#F6F8F6]">
           <div className="flex items-center space-x-2.5">
             <div className="h-8 w-8 rounded-lg bg-[#247653] flex items-center justify-center text-white shadow-xs">
               <Waves className="h-4 w-4" />
@@ -124,8 +125,11 @@ export const Sidebar: React.FC = () => {
           </button>
         </div>
 
-        {/* Navigation Sections */}
-        <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
+        {/* Independently Scrollable Navigation Sections */}
+        <nav
+          aria-label="Sidebar Navigation"
+          className="flex-1 min-h-0 px-3 py-4 space-y-5 overflow-y-auto overflow-x-hidden app-scroll"
+        >
           {navGroups.map((group) => (
             <div key={group.category} className="space-y-1">
               <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#68776F]">
@@ -182,7 +186,7 @@ export const Sidebar: React.FC = () => {
         </nav>
 
         {/* Estate Quick Spec Footer */}
-        <div className="p-3.5 border-t border-[#E3EAE5] bg-[#F6F8F6] text-[11px] text-[#68776F] space-y-1.5 rounded-b-none">
+        <div className="shrink-0 p-3.5 border-t border-[#E3EAE5] bg-[#F6F8F6] text-[11px] text-[#68776F] space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[#172820] font-semibold">10-Ha Estate</span>
             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#EAF6EE] text-[#21845A]">

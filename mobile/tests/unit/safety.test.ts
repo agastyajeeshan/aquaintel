@@ -15,7 +15,7 @@ describe('Aquaculture Safety Interlocks & Freshness Rules', () => {
     expect(isStopAllowed(6.5)).toBe(true);   // Safe
   });
 
-  test('Feeding Lockout forbids feed dispension if DO < 4.0 mg/L', () => {
+  test('Feeding Lockout forbids feed dispension if DO < 4.5 mg/L', () => {
     const isFeedingSafe = (pondDo: number) => {
       if (pondDo < SAFETY_INTERLOCKS.FEEDING_LOCKOUT_DO_MIN) {
         return false;
@@ -23,8 +23,8 @@ describe('Aquaculture Safety Interlocks & Freshness Rules', () => {
       return true;
     };
 
-    expect(isFeedingSafe(3.9)).toBe(false); // Feeding prohibited in hypoxia
-    expect(isFeedingSafe(4.0)).toBe(true);
+    expect(isFeedingSafe(4.4)).toBe(false); // Feeding prohibited in hypoxia (< 4.5 mg/L)
+    expect(isFeedingSafe(4.5)).toBe(true);  // Exactly at boundary
     expect(isFeedingSafe(5.8)).toBe(true);
   });
 

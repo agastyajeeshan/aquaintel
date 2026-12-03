@@ -12,3 +12,4 @@ export * from './devices.api';
 export * from './alerts.api';
 export * from './reports.api';
 export * from './settings.api';
+export * from './mlops.api';

@@ -157,24 +157,42 @@ export default function ClimateScreen() {
           </View>
 
           {fleetAnalysis.length > 0 ? (
-            fleetAnalysis.slice(0, 5).map((item: any, idx: number) => (
-              <View key={item.pond_id ?? idx} style={styles.impactCard}>
-                <View style={styles.impactTop}>
-                  <Text style={styles.impactTitle}>{item.pond_name || `Pond ${item.pond_id}`}</Text>
-                  <StatusBadge status={item.severity || 'NORMAL'} size="sm" />
+            fleetAnalysis.slice(0, 5).map((item: any, idx: number) => {
+              const condObj = typeof item.active_condition === 'object' && item.active_condition !== null
+                ? item.active_condition
+                : null;
+              const condLabel =
+                condObj?.title ||
+                (typeof condObj?.key === 'string' ? condObj.key.replace(/_/g, ' ') : null) ||
+                (typeof item.active_condition === 'string'
+                  ? item.active_condition.replace(/_/g, ' ')
+                  : 'NORMAL EQUILIBRIUM');
+              const severity = condObj?.severity || item.severity || 'NORMAL';
+              const stressors = Array.isArray(condObj?.detected_stressors)
+                ? condObj.detected_stressors
+                : Array.isArray(item.detected_stressors)
+                ? item.detected_stressors
+                : [];
+
+              return (
+                <View key={item.pond_id ?? idx} style={styles.impactCard}>
+                  <View style={styles.impactTop}>
+                    <Text style={styles.impactTitle}>{item.pond_name || `Pond ${item.pond_id}`}</Text>
+                    <StatusBadge status={severity} size="sm" />
+                  </View>
+                  <Text style={styles.conditionSub}>
+                    Pattern: {condLabel}
+                  </Text>
+                  {stressors.length > 0 ? (
+                    stressors.map((s: string, sIdx: number) => (
+                      <Text key={sIdx} style={styles.ruleText}>• {s}</Text>
+                    ))
+                  ) : (
+                    <Text style={styles.ruleText}>• Environmental impact nominal for current weather pattern.</Text>
+                  )}
                 </View>
-                <Text style={styles.conditionSub}>
-                  Pattern: {(item.active_condition || 'NORMAL_EQUILIBRIUM').replace(/_/g, ' ')}
-                </Text>
-                {Array.isArray(item.detected_stressors) && item.detected_stressors.length > 0 ? (
-                  item.detected_stressors.map((s: string, sIdx: number) => (
-                    <Text key={sIdx} style={styles.ruleText}>• {s}</Text>
-                  ))
-                ) : (
-                  <Text style={styles.ruleText}>• Environmental impact nominal for current weather pattern.</Text>
-                )}
-              </View>
-            ))
+              );
+            })
           ) : (
             <View style={styles.impactCard}>
               <Text style={styles.ruleText}>No active climate anomaly impacts reported by backend.</Text>

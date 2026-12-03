@@ -1,0 +1,47 @@
+name: ESP32 Firmware CI & Safety Verification
+
+on:
+  push:
+    paths:
+      - 'iot/**'
+      - '.github/workflows/firmware_ci.yml'
+  pull_request:
+    paths:
+      - 'iot/**'
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Clang / GCC
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang build-essential
+
+      - name: Compile and Run Host C++ Safety Engine Tests
+        run: |
+          clang++ -std=c++17 -Wall -Wextra -Werror -Iiot/firmware iot/firmware/safety_engine.cpp iot/tests/test_safety_engine.cpp -o iot/tests/test_safety_engine
+          ./iot/tests/test_safety_engine
+
+      - name: Compile and Verify .ino Firmware Syntax
+        run: |
+          clang++ -std=c++17 -Wall -Wextra -Wno-unused-variable -Iiot/tests/mock_include -Iiot/firmware iot/firmware/safety_engine.cpp iot/tests/test_firmware_compilation.cpp -o iot/tests/test_firmware_compilation
+          ./iot/tests/test_firmware_compilation
+
+      - name: Set up Python for PlatformIO
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install PlatformIO Core
+        run: |
+          pip install --upgrade platformio
+
+      - name: Build ESP32 Firmware Binary (Xtensa GCC)
+        working-directory: iot/firmware
+        run: |
+          pio run -e esp32dev

@@ -50,7 +50,7 @@ export interface ApiErrorResponse {
 // 2. USER, AUTHENTICATION & ACCESS CONTROL
 // ==========================================
 
-export type UserRole = "ADMIN" | "FARM_MANAGER" | "OPERATOR" | "VIEWER" | "RESEARCHER";
+export type UserRole = "PLATFORM_ADMIN" | "ADMIN" | "FARM_MANAGER" | "OPERATOR" | "VIEWER" | "RESEARCHER";
 
 export interface UserProfile {
   id: number;
@@ -58,6 +58,7 @@ export interface UserProfile {
   email: string;
   full_name: string;
   role: UserRole;
+  is_platform_admin?: boolean;
   phone?: string;
   farm_id?: number;
   is_active?: boolean;
@@ -161,7 +162,7 @@ export interface PondSummary {
   water_quality: WaterQualityMetrics;
   aerator_summary: AeratorSummary;
   feeding_summary: FeedingSummary;
-  disease_risk: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  disease_risk: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | "UNKNOWN";
   disease_risk_score: number;
 }
 
@@ -298,33 +299,148 @@ export interface EquipmentCommandResponse {
 // 8. PREDICTIVE INTELLIGENCE & FORECASTING
 // ==========================================
 
-export type ForecastHorizon = "3h" | "6h" | "12h" | "24h" | "72h" | "7d";
+export type ClimateHorizonKey = "3h" | "6h" | "12h" | "24h" | "72h" | "168h";
+export type ForecastHorizon = ClimateHorizonKey | "7d";
 
-export interface ParameterForecastPoint {
-  timestamp: string;
-  predicted_value: number;
-  lower_bound: number; // 90% confidence interval lower
-  upper_bound: number; // 90% confidence interval upper
-  unit: string;
+export type ClimateDataStatus =
+  | "LIVE"
+  | "PREDICTED"
+  | "SIMULATED"
+  | "CACHED"
+  | "STALE"
+  | "UNAVAILABLE";
+
+export interface PredictedMetricValue {
+  value: number;
+  unit?: string;
+  lower_90?: number;
+  upper_90?: number;
+  persistence_baseline?: number;
+  saturation_ceiling?: number;
+  toxic_threshold?: number;
+  feed_curtailment_active?: boolean;
+}
+
+export interface PondForecastPredictions {
+  water_temperature?: PredictedMetricValue | null;
+  dissolved_oxygen?: PredictedMetricValue | null;
+  salinity?: PredictedMetricValue | null;
+  ph?: PredictedMetricValue | null;
+  tan?: PredictedMetricValue | null;
+  unionized_nh3?: PredictedMetricValue | null;
+  water_level?: PredictedMetricValue | null;
+  biomass_kg?: PredictedMetricValue | null;
+  feed_demand_batch_kg?: PredictedMetricValue | null;
+  nitrite?: PredictedMetricValue | null;
+  turbidity?: PredictedMetricValue | null;
+}
+
+export interface PondForecastHorizonEntry {
+  horizon_hours: number;
+  target_timestamp_utc: string;
+  predictions: PondForecastPredictions;
 }
 
 export interface MultiHorizonPondForecast {
   pond_id: number;
+  pond_name: string;
   forecast_generated_at: string;
-  model_id: string;
-  model_version: string;
-  horizons: Record<ForecastHorizon, {
-    water_temperature: ParameterForecastPoint;
-    dissolved_oxygen: ParameterForecastPoint;
-    ph: ParameterForecastPoint;
-    salinity: ParameterForecastPoint;
-    ammonia_tan: ParameterForecastPoint;
-    nitrite?: ParameterForecastPoint;
-    turbidity?: ParameterForecastPoint;
-    biomass_gain_g?: number;
-    feed_demand_kg?: number;
-  }>;
-  disclaimer: string;
+  data_freshness_seconds: number;
+  horizons: Partial<Record<ClimateHorizonKey, PondForecastHorizonEntry>>;
+}
+
+export interface WeatherForecastTimelinePoint {
+  timestamp_utc: string;
+  hour_offset: number;
+  air_temperature_c: number;
+  relative_humidity_pct: number;
+  rainfall_mm: number;
+  rainfall_probability_pct?: number;
+  solar_radiation_wm2: number;
+  cloud_cover_pct?: number;
+  wind_speed_kmh: number;
+}
+
+export interface WeatherForecastResponse {
+  status: string;
+  forecast: {
+    farm_coordinates?: {
+      latitude: number;
+      longitude: number;
+      location: string;
+    };
+    forecast_generated_at: string;
+    provider: string;
+    horizons_hours: number;
+    timeline: WeatherForecastTimelinePoint[];
+  };
+}
+
+export interface PondClimateAnalysis {
+  pond_id: number;
+  pond_name: string;
+  analysis_timestamp_utc: string;
+  active_condition: {
+    key: string;
+    title: string;
+    severity: "NORMAL" | "WARNING" | "HIGH" | "CRITICAL" | string;
+    detected_stressors: string[];
+  };
+  biological_status: {
+    direct_measurements: {
+      water_temperature_c?: number | null;
+      dissolved_oxygen_mg_l?: number | null;
+      salinity_ppt?: number | null;
+      ph?: number | null;
+      tan_mg_l?: number | null;
+      water_level_m?: number | null;
+    };
+    calculated_estimates: {
+      unionized_ammonia_nh3_mg_l?: number | null;
+      do_saturation_ceiling_mg_l?: number | null;
+      do_saturation_percentage?: number | null;
+      formula_used?: string;
+    };
+  };
+  atmospheric_context?: {
+    air_temperature_c?: number | null;
+    relative_humidity_pct?: number | null;
+    rainfall_mm?: number | null;
+    solar_radiation_wm2?: number | null;
+    wind_speed_kmh?: number | null;
+    next_6h_forecast_rain_mm?: number | null;
+    weather_provider?: string;
+    is_weather_simulated?: boolean;
+  };
+  adaptive_recommendations: {
+    aeration_action?: string;
+    feeding_action?: string;
+    recommended_feed_adjustment_pct?: number;
+    actionable_steps?: string[];
+    operator_approval_required?: boolean;
+    automation_safety_mode?: string;
+  };
+}
+
+export interface BenchmarkHorizonMetric {
+  model_mae: number;
+  persistence_mae?: number;
+  seasonal_naive_mae?: number;
+  model_rmse: number;
+  persistence_rmse?: number;
+  seasonal_naive_rmse?: number;
+}
+
+export interface ClimateModelBenchmarks {
+  validation_method: string;
+  metrics: Record<string, Record<string, BenchmarkHorizonMetric>>;
+  uncertainty_method: string;
+  data_freshness: string;
+}
+
+export interface ClimateBenchmarksResponse {
+  status: string;
+  benchmarks: ClimateModelBenchmarks;
 }
 
 // ==========================================
@@ -336,7 +452,7 @@ export interface DiseaseRiskAssessment {
   disease_name: string;
   pathogen: string;
   risk_score: number; // 0 - 100 scale
-  risk_level: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  risk_level: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | "UNKNOWN";
   contributors: Record<string, number>; // Factor -> percentage contribution
   explanations: string[];
   recommendations: string[];
@@ -359,6 +475,34 @@ export interface WeatherObservation {
   weather_condition: string;
   cloud_cover_pct?: number;
   location_name: string;
+}
+
+export interface CurrentWeatherObservation {
+  air_temperature_c?: number | null;
+  relative_humidity_pct?: number | null;
+  rainfall_mm?: number | null;
+  rainfall_probability_pct?: number | null;
+  wind_speed_kmh?: number | null;
+  wind_direction_deg?: number | null;
+  cloud_cover_pct?: number | null;
+  solar_radiation_wm2?: number | null;
+  atmospheric_pressure_hpa?: number | null;
+  weather_code?: number | null;
+  weather_description?: string | null;
+  timestamp_utc?: string | null;
+  provider_name?: string | null;
+  is_simulated?: boolean;
+  data_freshness_seconds?: number | null;
+  location_name?: string | null;
+}
+
+export interface CurrentWeatherResponse {
+  status: string;
+  weather: CurrentWeatherObservation | null;
+  location_name?: string;
+  provider?: string;
+  is_simulated?: boolean;
+  data_freshness_seconds?: number;
 }
 
 // ==========================================

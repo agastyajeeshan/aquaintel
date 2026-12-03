@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from ..database import get_db
@@ -26,7 +26,7 @@ def get_aeration_status(db: Session = Depends(get_db)):
         eval_result = aeration_controller.evaluate_aerator_state(
             current_do=current_do,
             current_status=a.status,
-            last_state_change=a.last_state_change or datetime.utcnow(),
+            last_state_change=a.last_state_change or datetime.now(timezone.utc),
             mode=a.mode
         )
         
@@ -97,10 +97,37 @@ def control_aerator(
     is_stale = sim_data.get("is_stale", False)
     sensor_offline = sim_data.get("sensor_health") == "OFFLINE"
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     action_name = cmd.action.upper()
 
-    # Backend safety supremacy: prohibit stopping aerators during hypoxia or telemetry loss
+    # Authoritative actuator safety gate check
+    from ..core.actuator_safety import ActuatorSafetyGate
+    safety_decision = ActuatorSafetyGate.evaluate_actuator_action(
+        db=db,
+        pond_id=aerator.pond_id,
+        equipment_type="AERATOR",
+        equipment_code=aerator.aerator_code,
+        action=action_name,
+        parameters={"reason": f"Manual control by {current_user.username}"},
+        is_simulation=False,
+        user_role=current_user.role
+    )
+    if not safety_decision.is_authorized:
+        db.add(AuditLog(
+            user_id=current_user.id,
+            username=current_user.username,
+            action="AERATOR_COMMAND_REJECTED",
+            resource_type="AERATOR",
+            resource_id=str(aerator.id),
+            details={"action": action_name, "reason": safety_decision.rejection_reason, "pond_id": aerator.pond_id}
+        ))
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Safety lockout: {safety_decision.rejection_reason}"
+        )
+
+    # Legacy local simulator check for backwards-compatibility
     if action_name == "STOP":
         if sensor_offline or is_stale:
             db.add(AuditLog(

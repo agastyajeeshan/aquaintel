@@ -130,6 +130,9 @@ def test_local_edge_emergency_aeration_continues_offline():
 
 def test_remote_command_issuance_and_execution():
     """Verify farmer can issue authenticated remote command with TTL and receive edge execution feedback."""
+    from app.core.security import create_access_token
+    token = create_access_token({"sub": "admin", "role": "ADMIN"})
+    headers = {"Authorization": f"Bearer {token}"}
     res = client.post("/api/cloud/remote-command", json={
         "pond_id": 4,
         "device_id": "AER-P04-2",
@@ -140,7 +143,7 @@ def test_remote_command_issuance_and_execution():
         "user_role": "ADMIN",
         "ttl_seconds": 120,
         "confirmed_by_user": True
-    })
+    }, headers=headers)
     assert res.status_code == 200
     data = res.json()
     assert data["success"] is True
@@ -165,6 +168,9 @@ def test_local_safety_supremacy_blocks_unsafe_remote_aerator_stop():
     When pond is in emergency hypoxia (< 3.8 mg/L), remote command to STOP aerators
     MUST be blocked by local edge safety supremacy.
     """
+    from app.core.security import create_access_token
+    token = create_access_token({"sub": "operator", "role": "OPERATOR"})
+    headers = {"Authorization": f"Bearer {token}"}
     db = SessionLocal()
     try:
         # Force pond DO to critical low level
@@ -183,7 +189,7 @@ def test_local_safety_supremacy_blocks_unsafe_remote_aerator_stop():
             "user_role": "OPERATOR",
             "ttl_seconds": 60,
             "confirmed_by_user": True
-        })
+        }, headers=headers)
         assert res.status_code == 200
         data = res.json()
         assert data["success"] is False
@@ -202,16 +208,30 @@ def test_local_safety_supremacy_blocks_unsafe_remote_feeding():
     When pond toxic ammonia exceeds 0.05 mg/L, remote command to DISPENSE feed
     MUST be blocked by local edge safety supremacy.
     """
+    from app.core.security import create_access_token
+    token = create_access_token({"sub": "operator", "role": "OPERATOR"})
+    headers = {"Authorization": f"Bearer {token}"}
     db = SessionLocal()
     try:
         # Set high TAN/ammonia and high pH -> high toxic un-ionized NH3
         ammonia_sensor = db.query(Sensor).filter(Sensor.pond_id == 4, Sensor.sensor_type.in_(["ammonia", "tan"])).first()
         ph_sensor = db.query(Sensor).filter(Sensor.pond_id == 4, Sensor.sensor_type == "ph").first()
         temp_sensor = db.query(Sensor).filter(Sensor.pond_id == 4, Sensor.sensor_type == "temperature").first()
+        do_sensor = db.query(Sensor).filter(Sensor.pond_id == 4, Sensor.sensor_type == "do").first()
 
-        ammonia_sensor.current_value = 0.35
-        ph_sensor.current_value = 8.8
-        temp_sensor.current_value = 32.0
+        orig_ammonia = ammonia_sensor.current_value if ammonia_sensor else 0.04
+        orig_ph = ph_sensor.current_value if ph_sensor else 7.9
+        orig_temp = temp_sensor.current_value if temp_sensor else 28.5
+        orig_do = do_sensor.current_value if do_sensor else 6.0
+
+        if ammonia_sensor:
+            ammonia_sensor.current_value = 0.35
+        if ph_sensor:
+            ph_sensor.current_value = 8.8
+        if temp_sensor:
+            temp_sensor.current_value = 32.0
+        if do_sensor:
+            do_sensor.current_value = 6.0
         db.commit()
 
         # Farmer attempts remote feed dispense
@@ -224,7 +244,7 @@ def test_local_safety_supremacy_blocks_unsafe_remote_feeding():
             "operator_name": "Field Operator",
             "user_role": "OPERATOR",
             "confirmed_by_user": True
-        })
+        }, headers=headers)
         assert res.status_code == 200
         data = res.json()
         assert data["success"] is False
@@ -232,9 +252,14 @@ def test_local_safety_supremacy_blocks_unsafe_remote_feeding():
         assert "ammonia" in data["message"].lower()
 
         # Restore nominal readings
-        ammonia_sensor.current_value = 0.04
-        ph_sensor.current_value = 7.9
-        temp_sensor.current_value = 28.5
+        if ammonia_sensor:
+            ammonia_sensor.current_value = orig_ammonia
+        if ph_sensor:
+            ph_sensor.current_value = orig_ph
+        if temp_sensor:
+            temp_sensor.current_value = orig_temp
+        if do_sensor:
+            do_sensor.current_value = orig_do
         db.commit()
     finally:
         db.close()

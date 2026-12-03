@@ -3,8 +3,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Body
 from sqlalchemy.orm import Session
 from ..database import get_db
-from ..models import Alert, AuditLog, User, DevicePushToken
-from ..core.security import get_current_user
+from ..models import Alert, AuditLog, User, DevicePushToken, Pond
+from ..core.security import get_current_user, require_roles, resolve_and_verify_farm
 
 router = APIRouter(prefix="/alerts", tags=["Alerts"])
 
@@ -201,7 +201,7 @@ def unregister_push_token(
     ).first()
     if existing:
         existing.is_active = False
-        existing.updated_at = datetime.utcnow()
+        existing.updated_at = datetime.now(timezone.utc)
         db.add(AuditLog(
             user_id=current_user.id,
             username=current_user.username,
@@ -247,7 +247,7 @@ def register_push_token(
         existing.device_id = payload.device_id or existing.device_id
         existing.platform = payload.platform or existing.platform
         existing.is_active = True
-        existing.updated_at = datetime.utcnow()
+        existing.updated_at = datetime.now(timezone.utc)
     else:
         new_token = DevicePushToken(
             user_id=current_user.id,
@@ -341,11 +341,33 @@ def resolve_alert(
     return {"status": "SUCCESS", "alert_id": alert.id, "new_status": alert.status, "resolved_by": effective_name}
 
 @router.post("/{alert_id}/ignore")
-def ignore_alert(alert_id: int, db: Session = Depends(get_db)):
+def ignore_alert(
+    alert_id: int,
+    current_user: User = Depends(require_roles(["ADMIN", "FARM_MANAGER", "OPERATOR"])),
+    db: Session = Depends(get_db)
+):
     alert = db.query(Alert).filter(Alert.id == alert_id).first()
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
+
+    # Enforce tenant isolation
+    if alert.pond_id is not None:
+        resolve_and_verify_farm(current_user, db, pond_id=alert.pond_id)
+    elif current_user.role != "ADMIN" and current_user.farm_id is not None:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied: user is not authorized to ignore global alerts"
+        )
+
     alert.status = "IGNORED"
+    db.add(AuditLog(
+        user_id=current_user.id,
+        username=current_user.username,
+        action="ALERT_IGNORED",
+        resource_type="ALERT",
+        resource_id=str(alert.id),
+        details={"ignored_by": current_user.username, "alert_id": alert.id}
+    ))
     db.commit()
     db.refresh(alert)
     return {"status": "SUCCESS", "alert_id": alert.id, "new_status": alert.status}

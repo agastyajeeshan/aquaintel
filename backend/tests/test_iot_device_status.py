@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 from fastapi.testclient import TestClient
 from app.main import app
 from app.database import SessionLocal
-from app.models import IoTDevice, IngestedTelemetry, SensorReading, Sensor, User, Alert
+from app.models import IoTDevice, IngestedTelemetry, SensorReading, Sensor, User, Alert, Farm
 from app.core.security import create_access_token
 from app.config import settings
 from app.core.device_status import (
@@ -177,12 +177,14 @@ def test_api_get_devices_structure():
 def test_api_device_heartbeat_endpoint():
     # 1. Successful heartbeat on existing device ESP32-P01
     now_utc = datetime.now(timezone.utc)
+    token = create_access_token({"sub": "admin", "role": "ADMIN", "farm_id": 1})
+    headers = {"Authorization": f"Bearer {token}"}
     res = client.post("/api/v1/devices/ESP32-P01/heartbeat", json={
         "timestamp": now_utc.isoformat(),
         "battery_pct": 94.5,
         "signal_rssi_dbm": -62,
         "firmware_version": "v2.4.2"
-    })
+    }, headers=headers)
     assert res.status_code == 200
     data = res.json()
     assert data["success"] is True
@@ -194,12 +196,12 @@ def test_api_device_heartbeat_endpoint():
     future_ts = (now_utc + timedelta(seconds=120)).isoformat()
     res_future = client.post("/api/v1/devices/ESP32-P01/heartbeat", json={
         "timestamp": future_ts
-    })
+    }, headers=headers)
     assert res_future.status_code == 422
     assert "future" in res_future.json()["detail"].lower()
 
     # 3. Reject non-existent device with 404
-    res_404 = client.post("/api/v1/devices/NON_EXISTENT_DEV_99/heartbeat", json={})
+    res_404 = client.post("/api/v1/devices/NON_EXISTENT_DEV_99/heartbeat", json={}, headers=headers)
     assert res_404.status_code == 404
 
 def test_telemetry_ingest_updates_device_last_telemetry():
@@ -333,6 +335,12 @@ def test_heartbeat_cross_farm_authorization():
     db = SessionLocal()
     user = None
     try:
+        f99 = db.query(Farm).filter(Farm.id == 99).first()
+        if not f99:
+            f99 = Farm(id=99, name="Farm 99 Isolated", total_area_ha=5.0, pond_count=5)
+            db.add(f99)
+            db.commit()
+
         user = db.query(User).filter(User.username == "cross_farm_tester").first()
         if not user:
             user = User(
@@ -367,13 +375,15 @@ def test_heartbeat_cross_farm_authorization():
 def test_heartbeat_replay_and_duplicate_handling():
     """Verify heartbeat endpoint rejects replayed/stale timestamps and idempotently acknowledges duplicates."""
     base_time = datetime.now(timezone.utc) - timedelta(seconds=100)
+    token = create_access_token({"sub": "admin", "role": "ADMIN", "farm_id": 1})
+    headers = {"Authorization": f"Bearer {token}"}
 
     # 1. Successful heartbeat at base_time
     res1 = client.post("/api/v1/devices/ESP32-P03/heartbeat", json={
         "timestamp": base_time.isoformat(),
         "battery_pct": 88.0,
         "signal_rssi_dbm": -70
-    })
+    }, headers=headers)
     assert res1.status_code == 200
     assert res1.json()["success"] is True
 
@@ -382,7 +392,7 @@ def test_heartbeat_replay_and_duplicate_handling():
     res_stale = client.post("/api/v1/devices/ESP32-P03/heartbeat", json={
         "timestamp": stale_time.isoformat(),
         "battery_pct": 88.0
-    })
+    }, headers=headers)
     assert res_stale.status_code == 409
     assert "older than recorded heartbeat" in res_stale.json()["detail"]
 
@@ -390,7 +400,7 @@ def test_heartbeat_replay_and_duplicate_handling():
     res_dup = client.post("/api/v1/devices/ESP32-P03/heartbeat", json={
         "timestamp": base_time.isoformat(),
         "battery_pct": 88.0
-    })
+    }, headers=headers)
     assert res_dup.status_code == 200
     data_dup = res_dup.json()
     assert data_dup["success"] is True

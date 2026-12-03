@@ -51,6 +51,8 @@ def update_farm_settings(
 ):
     if not app_settings.DEMO_MODE and (not current_user or current_user.role not in ["ADMIN", "FARM_MANAGER"]):
         raise HTTPException(status_code=403, detail="Administrator or Farm Manager authentication required")
+    if current_user and current_user.role == "DEMO_VIEWER":
+        raise HTTPException(status_code=403, detail="Demo viewer cannot modify farm settings")
     setting_record = db.query(FarmSettings).filter(FarmSettings.setting_key == "thresholds").first()
     if not setting_record:
         setting_record = FarmSettings(farm_id=1, setting_key="thresholds", setting_value=payload)
@@ -76,6 +78,8 @@ def get_users_list(
 ):
     if not app_settings.DEMO_MODE and (not current_user or current_user.role != "ADMIN"):
         raise HTTPException(status_code=403, detail="Administrator authentication required")
+    if current_user and current_user.role == "DEMO_VIEWER":
+        raise HTTPException(status_code=403, detail="Demo viewer cannot view commercial user accounts")
     users = db.query(User).all()
     return [{
         "id": u.id,
@@ -88,11 +92,19 @@ def get_users_list(
     } for u in users]
 
 @router.post("/reset-demo")
-def reset_demo_data(db: Session = Depends(get_db)):
+def reset_demo_data(
+    current_user: Optional[User] = Depends(get_current_user_optional),
+    db: Session = Depends(get_db)
+):
     """
     Resets synthetic events and simulated telemetry states back to pristine diurnal state.
     Preserves all user accounts, custom ponds, and configurations (Rule 19).
+    Requires administrator privileges outside demo mode.
     """
+    if not app_settings.DEMO_MODE:
+        if not current_user or current_user.role != "ADMIN":
+            raise HTTPException(status_code=403, detail="Administrator authentication required to reset demo state")
+
     # 1. Clear simulator events
     iot_simulator.reset_all_events()
     iot_simulator.is_offline = False
@@ -107,6 +119,8 @@ def reset_demo_data(db: Session = Depends(get_db)):
 
     # 3. Log audit event
     db.add(AuditLog(
+        user_id=current_user.id if current_user else None,
+        username=current_user.username if current_user else "SYSTEM (Demo Reset)",
         action="DEMO_DATA_RESET",
         resource_type="SYSTEM",
         resource_id="simulator",
@@ -120,7 +134,18 @@ def reset_demo_data(db: Session = Depends(get_db)):
     }
 
 @router.get("/audit-logs")
-def get_audit_logs(limit: int = Query(50, le=200), db: Session = Depends(get_db)):
+def get_audit_logs(
+    limit: int = Query(50, le=200),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+    db: Session = Depends(get_db)
+):
+    if not app_settings.DEMO_MODE:
+        if not current_user or current_user.role not in ["ADMIN", "FARM_MANAGER"]:
+            raise HTTPException(status_code=403, detail="Administrator or Farm Manager authentication required")
+    else:
+        if current_user and current_user.role == "DEMO_VIEWER":
+            raise HTTPException(status_code=403, detail="Demo viewer cannot view system audit logs")
+
     logs = db.query(AuditLog).order_by(AuditLog.timestamp.desc()).limit(limit).all()
     return [{
         "id": l.id,

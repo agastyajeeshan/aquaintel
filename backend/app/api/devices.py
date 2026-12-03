@@ -6,11 +6,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import IoTDevice, DeviceCommand, AuditLog, User, Pond
+from ..models import IoTDevice, DeviceCommand, AuditLog, User, Pond, Aerator, Feeder
 from ..schemas import ActuatorCommandRequest, ActuatorCommandAckRequest
 from ..core.iot_simulator import iot_simulator
-from ..core.security import get_current_user
+from ..core.security import get_current_user, get_current_user_optional, require_roles, resolve_and_verify_farm
 from ..core.device_status import device_status_engine, parse_and_normalize_timestamp
+from ..core.actuator_safety import ActuatorSafetyGate
 
 router = APIRouter(prefix="/devices", tags=["IoT Devices"])
 
@@ -148,7 +149,7 @@ def record_device_heartbeat(
     device_id: str,
     payload: Optional[DeviceHeartbeatPayload] = Body(None),
     x_device_id: Optional[str] = Header(None, alias="X-Device-Id"),
-    current_user: Optional[User] = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
@@ -285,8 +286,12 @@ def add_device(
     device_id: str,
     device_type: str,
     pond_id: Optional[int] = None,
+    current_user: User = Depends(require_roles(["ADMIN", "FARM_MANAGER"])),
     db: Session = Depends(get_db)
 ):
+    if pond_id is not None:
+        resolve_and_verify_farm(current_user, db, pond_id=pond_id)
+
     existing = db.query(IoTDevice).filter(IoTDevice.device_id == device_id).first()
     if existing:
         raise HTTPException(status_code=400, detail="Device ID already exists")
@@ -309,6 +314,8 @@ def add_device(
     )
     db.add(new_device)
     db.add(AuditLog(
+        user_id=current_user.id,
+        username=current_user.username,
         action="DEVICE_REGISTERED",
         resource_type="DEVICE",
         resource_id=device_id,
@@ -332,10 +339,67 @@ def issue_device_command(
     if current_user.role not in ["ADMIN", "FARM_MANAGER", "OPERATOR"]:
         raise HTTPException(status_code=403, detail="Not authorized to issue device commands")
 
+    payload_dict = cmd.model_dump(mode="json")
+    if cmd.mode == "SIMULATED" or payload_dict.get("is_simulated") or payload_dict.get("simulation_mode"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Simulation quarantine: Simulation commands cannot enter production device command queue."
+        )
+
     device = db.query(IoTDevice).filter(IoTDevice.device_id == device_id).first()
-    if not device:
-        # Check if device is aerator/feeder code as fallback
-        pass
+    pond_id = device.pond_id if device else None
+    equipment_type = "UNKNOWN"
+
+    if device:
+        dtype = (device.device_type or "").lower()
+        if "feeder" in dtype or "feeder" in device_id.lower():
+            equipment_type = "FEEDER"
+        elif "aerator" in dtype or "aer" in device_id.lower():
+            equipment_type = "AERATOR"
+
+    if not pond_id:
+        aer = db.query(Aerator).filter(Aerator.aerator_code == device_id).first()
+        if aer:
+            equipment_type = "AERATOR"
+            pond_id = aer.pond_id
+        else:
+            fdr = db.query(Feeder).filter(Feeder.feeder_code == device_id).first()
+            if fdr:
+                equipment_type = "FEEDER"
+                pond_id = fdr.pond_id
+
+    # Normalize effective action
+    norm_act = cmd.action.upper()
+    target_state = (cmd.target_state or "").upper()
+    if norm_act == "SET_STATE":
+        if target_state in ["OFF", "STANDBY", "STOP"]:
+            effective_act = "STOP"
+        elif target_state in ["ON", "RUNNING", "START"]:
+            effective_act = "START"
+        else:
+            effective_act = "SET_STATE"
+    elif norm_act in ["DISPENSE", "FEED"]:
+        effective_act = "DISPENSE"
+    else:
+        effective_act = norm_act
+
+    # Direct Command Actuator Safety Gate Check
+    if equipment_type in ["AERATOR", "BACKUP_AERATOR", "FEEDER"] and pond_id:
+        safety_decision = ActuatorSafetyGate.evaluate_actuator_action(
+            db=db,
+            pond_id=pond_id,
+            equipment_type=equipment_type,
+            equipment_code=device_id,
+            action=effective_act,
+            parameters=payload_dict,
+            is_simulation=False,
+            user_role=current_user.role
+        )
+        if not safety_decision.is_authorized:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Safety gate blocked command: {safety_decision.rejection_reason}"
+            )
 
     cmd_id = cmd.command_id or f"CMD-{uuid.uuid4().hex[:12].upper()}"
     now = datetime.now(timezone.utc)
@@ -431,7 +495,7 @@ def acknowledge_device_command(device_id: str, ack: ActuatorCommandAckRequest, d
         raise HTTPException(status_code=404, detail=f"Command '{ack.command_id}' not found for device '{device_id}'")
 
     # 1. Lockout Terminal States: terminal commands cannot transition
-    terminal_states = ["FAILED", "EXPIRED", "CANCELLED", "REJECTED_LOCAL_SAFETY_HOLD"]
+    terminal_states = ["FAILED", "EXPIRED", "CANCELLED", "REJECTED", "REJECTED_LOCAL_SAFETY_HOLD"]
     if cmd.status in terminal_states:
         raise HTTPException(
             status_code=400,
@@ -520,6 +584,70 @@ def get_device_commands(device_id: str, limit: int = Query(20, le=100), db: Sess
             c.status = "EXPIRED"
             c.error_message = "Command expired before edge execution"
             has_mutated = True
+
+        # Execution-Time Safety Revalidation for Pending/Queued Commands (Section 3)
+        elif status_val in ["PENDING", "QUEUED"]:
+            eq_type = "UNKNOWN"
+            p_id = c.pond_id
+            d_id = c.device_id.lower()
+            if "aer" in d_id or "aerator" in (c.reason or "").lower():
+                eq_type = "AERATOR"
+            elif "feeder" in d_id or "feed" in (c.reason or "").lower():
+                eq_type = "FEEDER"
+
+            if eq_type == "UNKNOWN" or not p_id:
+                aer = db.query(Aerator).filter(Aerator.aerator_code == c.device_id).first()
+                if aer:
+                    eq_type = "AERATOR"
+                    p_id = p_id or aer.pond_id
+                else:
+                    fdr = db.query(Feeder).filter(Feeder.feeder_code == c.device_id).first()
+                    if fdr:
+                        eq_type = "FEEDER"
+                        p_id = p_id or fdr.pond_id
+
+            norm_act = (c.action or "").upper()
+            payload = c.payload or {}
+            if isinstance(payload, str):
+                try:
+                    import json
+                    payload = json.loads(payload)
+                except Exception:
+                    payload = {}
+            target_state = (payload.get("target_state") or "").upper()
+            if norm_act == "SET_STATE":
+                if target_state in ["OFF", "STANDBY", "STOP"]:
+                    eff_act = "STOP"
+                elif target_state in ["ON", "RUNNING", "START"]:
+                    eff_act = "START"
+                else:
+                    eff_act = "SET_STATE"
+            elif norm_act in ["DISPENSE", "FEED"]:
+                eff_act = "DISPENSE"
+            else:
+                eff_act = norm_act
+
+            if p_id and eq_type in ["AERATOR", "BACKUP_AERATOR", "FEEDER"]:
+                safety_decision = ActuatorSafetyGate.evaluate_actuator_action(
+                    db=db,
+                    pond_id=p_id,
+                    equipment_type=eq_type,
+                    equipment_code=c.device_id,
+                    action=eff_act,
+                    parameters=payload,
+                    is_simulation=False
+                )
+                if not safety_decision.is_authorized:
+                    status_val = "REJECTED"
+                    c.status = "REJECTED"
+                    c.error_message = f"Execution safety hold: {safety_decision.rejection_reason}"
+                    has_mutated = True
+                    db.add(AuditLog(
+                        action="DEVICE_COMMAND_REJECTED_AT_QUEUE_RELEASE",
+                        resource_type="DEVICE",
+                        resource_id=c.device_id,
+                        details={"command_id": c.command_id, "action": c.action, "reason": safety_decision.rejection_reason}
+                    ))
 
         result.append({
             "command_id": c.command_id,

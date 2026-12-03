@@ -108,3 +108,17 @@ def test_edge_controller_offline_state_machine():
     offline_status = controller.update_cycle(do_reading=6.0, temp_reading=29.0, internet_available=False)
     assert offline_status["current_state"] == "COMMUNICATION_LOSS"
     assert offline_status["buffered_records_count"] >= 1
+
+def test_shrimp_cv_analyzer_honest_heuristics():
+    """Verify CV analyzer does not emit fabricated pseudo-random detections or confidences."""
+    from app.core.cv_analyzer import shrimp_cv_analyzer
+    
+    # Empty / dummy frame analysis
+    res_dummy = shrimp_cv_analyzer.analyze_image_bytes(b"aquaintel_sample_shrimp_frame", filename="dummy.jpg")
+    assert res_dummy["model_status"] == "HEURISTIC_PREVIEW_ONLY"
+    assert res_dummy["is_ai_model_inference"] is False
+    assert res_dummy["ai_detection_model"] == "UNAVAILABLE_DEEP_LEARNING_MODEL_PENDING"
+    assert res_dummy["shrimp_count"] is None
+    assert res_dummy["bounding_boxes"] == []
+    assert "Laboratory" in res_dummy["disclaimer"]
+

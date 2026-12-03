@@ -246,8 +246,8 @@ export default function DiseaseScreen() {
                 <View style={styles.gaugeContainer}>
                   <View style={styles.gaugeHeader}>
                     <Text style={styles.gaugeLabel}>Advisory Stress Risk Score</Text>
-                    <Text style={[styles.gaugeScore, isHigh && { color: theme.colors.critical }]}>
-                      {pred.risk_score} / 100
+                    <Text style={[styles.gaugeScore, isHigh && { color: theme.colors.critical }, pred.risk_level === 'UNKNOWN' && { color: '#64748B' }]}>
+                      {pred.risk_level === 'UNKNOWN' ? 'N/A (Unassessed)' : `${pred.risk_score} / 100`}
                     </Text>
                   </View>
                   <View style={styles.gaugeTrack}>
@@ -255,7 +255,7 @@ export default function DiseaseScreen() {
                       style={[
                         styles.gaugeFill,
                         {
-                          width: `${Math.min(100, pred.risk_score)}%`,
+                          width: pred.risk_level === 'UNKNOWN' ? '0%' : `${Math.min(100, pred.risk_score)}%`,
                           backgroundColor:
                             pred.risk_level === 'CRITICAL'
                               ? theme.colors.critical
@@ -263,6 +263,8 @@ export default function DiseaseScreen() {
                               ? '#EA580C'
                               : pred.risk_level === 'MEDIUM'
                               ? theme.colors.warning
+                              : pred.risk_level === 'UNKNOWN'
+                              ? '#94A3B8'
                               : theme.colors.success,
                         },
                       ]}

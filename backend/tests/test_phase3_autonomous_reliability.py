@@ -529,11 +529,14 @@ def test_14_phase2_iot_device_status_regression():
     assert "fresh_telemetry_count" in summary
 
     # Verify heartbeat endpoint
+    from app.core.security import create_access_token
+    token = create_access_token({"sub": "admin", "role": "ADMIN", "farm_id": 1})
+    headers = {"Authorization": f"Bearer {token}"}
     hb_res = client.post("/api/v1/devices/ESP32-P01/heartbeat", json={
         "battery_pct": 94.0,
         "signal_rssi_dbm": -68,
         "hardware_health": "HEALTHY"
-    })
+    }, headers=headers)
     assert hb_res.status_code == 200
     assert hb_res.json()["success"] is True
 
@@ -831,10 +834,12 @@ def test_21_critical_ammonia_blocks_remote_feeding():
         tan_sensor = db.query(Sensor).filter(Sensor.pond_id == 4, Sensor.sensor_type.in_(["ammonia", "tan"])).first()
         ph_sensor = db.query(Sensor).filter(Sensor.pond_id == 4, Sensor.sensor_type == "ph").first()
         temp_sensor = db.query(Sensor).filter(Sensor.pond_id == 4, Sensor.sensor_type == "temperature").first()
+        do_sensor = db.query(Sensor).filter(Sensor.pond_id == 4, Sensor.sensor_type == "do").first()
         
         orig_tan = tan_sensor.current_value if tan_sensor else 0.04
         orig_ph = ph_sensor.current_value if ph_sensor else 7.9
         orig_temp = temp_sensor.current_value if temp_sensor else 28.5
+        orig_do = do_sensor.current_value if do_sensor else 6.0
 
         if tan_sensor:
             tan_sensor.current_value = 2.5
@@ -842,6 +847,8 @@ def test_21_critical_ammonia_blocks_remote_feeding():
             ph_sensor.current_value = 8.8
         if temp_sensor:
             temp_sensor.current_value = 32.0
+        if do_sensor:
+            do_sensor.current_value = 6.0
         db.commit()
 
         # Attempt remote feed command
@@ -866,6 +873,8 @@ def test_21_critical_ammonia_blocks_remote_feeding():
             ph_sensor.current_value = orig_ph
         if temp_sensor:
             temp_sensor.current_value = orig_temp
+        if do_sensor:
+            do_sensor.current_value = orig_do
         db.commit()
     finally:
         db.close()

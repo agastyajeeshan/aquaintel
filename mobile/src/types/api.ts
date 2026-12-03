@@ -73,7 +73,7 @@ export interface PondSummary {
   water_quality: WaterQualityMetrics;
   aerator_summary: AeratorSummary;
   feeding_summary: FeedingSummary;
-  disease_risk: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  disease_risk: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | "UNKNOWN";
   disease_risk_score: number;
   provenance?: DataProvenance;
 }
@@ -262,30 +262,48 @@ export interface AIModelStatus {
 }
 
 export interface ForecastPoint {
-  timestamp: string;
-  predicted_value: number;
-  lower_bound: number;
-  upper_bound: number;
-  unit: string;
+  timestamp?: string;
+  value?: number;
+  lower_90?: number;
+  upper_90?: number;
+  predicted_value?: number;
+  lower_bound?: number;
+  upper_bound?: number;
+  unit?: string;
 }
 
 export interface MultiHorizonForecast {
   pond_id: number;
+  pond_name?: string;
   forecast_generated_at: string;
-  model_id: string;
-  model_version: string;
+  data_freshness_seconds?: number;
+  model_id?: string;
+  model_version?: string;
   horizons: Record<string, {
-    water_temperature: ForecastPoint;
-    dissolved_oxygen: ForecastPoint;
-    ph: ForecastPoint;
-    salinity: ForecastPoint;
-    ammonia_tan: ForecastPoint;
+    horizon_hours?: number;
+    target_timestamp_utc?: string;
+    predictions?: {
+      water_temperature?: ForecastPoint | null;
+      dissolved_oxygen?: ForecastPoint | null;
+      ph?: ForecastPoint | null;
+      salinity?: ForecastPoint | null;
+      tan?: ForecastPoint | null;
+      unionized_nh3?: ForecastPoint | null;
+      water_level?: ForecastPoint | null;
+      biomass_kg?: ForecastPoint | null;
+      feed_demand_batch_kg?: ForecastPoint | null;
+    };
+    water_temperature?: ForecastPoint;
+    dissolved_oxygen?: ForecastPoint;
+    ph?: ForecastPoint;
+    salinity?: ForecastPoint;
+    ammonia_tan?: ForecastPoint;
     nitrite?: ForecastPoint;
     turbidity?: ForecastPoint;
     biomass_gain_g?: number;
     feed_demand_kg?: number;
   }>;
-  disclaimer: string;
+  disclaimer?: string;
 }
 
 export interface DiseaseRiskAssessment {

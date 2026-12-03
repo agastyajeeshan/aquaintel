@@ -129,6 +129,10 @@ def test_dispatch_channel_mapping_and_device_not_registered_handling():
     db = SessionLocal()
     user = db.query(User).filter(User.username == "operator").first()
 
+    # Clean up any leftover test tokens for this user first
+    db.query(DevicePushToken).filter(DevicePushToken.user_id == user.id).delete(synchronize_session=False)
+    db.commit()
+
     # Seed two tokens: one valid, one defunct
     token_ok = DevicePushToken(
         user_id=user.id,
@@ -144,8 +148,8 @@ def test_dispatch_channel_mapping_and_device_not_registered_handling():
         platform="android",
         is_active=True
     )
-    db.merge(token_ok)
-    db.merge(token_defunct)
+    db.add(token_ok)
+    db.add(token_defunct)
     db.commit()
 
     with patch("httpx.Client.post") as mock_post:
@@ -190,6 +194,12 @@ def test_critical_telemetry_triggers_push_dispatch():
     token = get_auth_token("operator")
     headers = {"Authorization": f"Bearer {token}"}
 
+    # Resolve any existing LOW_DO alert for pond 1 so a fresh critical alert is dispatched
+    from app.api.alerts import resolve_alert_by_type
+    db_clean = SessionLocal()
+    resolve_alert_by_type(db=db_clean, pond_id=1, alert_type="LOW_DO")
+    db_clean.close()
+
     # Register an active device token so dispatch is invoked
     client.post(
         "/api/v1/alerts/push-token",
@@ -201,29 +211,33 @@ def test_critical_telemetry_triggers_push_dispatch():
         }
     )
 
-    with patch.object(notification_service, "dispatch_push_to_devices", wraps=notification_service.dispatch_push_to_devices) as spy_dispatch:
-        telemetry_payload = {
-            "schema_version": "1.0",
-            "message_id": f"msg-crit-{uuid.uuid4().hex[:8]}",
-            "device_id": "ESP32-P01",
-            "farm_id": "farm-01",
-            "pond_id": 1,
-            "mode": "SIMULATED",
-            "readings": {
-                "do_mg_l": 2.1,  # Critical (< 3.0)
-                "ph": 7.8,
-                "temperature_c": 28.5
+    try:
+        with patch.object(notification_service, "dispatch_push_to_devices", wraps=notification_service.dispatch_push_to_devices) as spy_dispatch:
+            telemetry_payload = {
+                "schema_version": "1.0",
+                "message_id": f"msg-crit-{uuid.uuid4().hex[:8]}",
+                "device_id": "ESP32-P01",
+                "farm_id": "farm-01",
+                "pond_id": 1,
+                "mode": "SIMULATED",
+                "readings": {
+                    "do_mg_l": 2.1,  # Critical (< 3.0)
+                    "ph": 7.8,
+                    "temperature_c": 28.5
+                }
             }
-        }
-        resp = client.post("/api/v1/telemetry", json=telemetry_payload)
-        assert resp.status_code == 201
+            resp = client.post("/api/v1/telemetry", json=telemetry_payload)
+            assert resp.status_code == 201
 
-        # Verify dispatch_push_to_devices was called for the critical alert
-        assert spy_dispatch.called
-        call_kwargs = spy_dispatch.call_args[1]
-        assert call_kwargs["severity"] == "CRITICAL"
-        assert call_kwargs["pond_id"] == 1
-        assert "Critical Low DO" in call_kwargs["title"]
-
-    # Clean up
-    client.request("DELETE", "/api/v1/alerts/push-token", headers=headers, json={"token": "ExponentPushToken[Critical_Telemetry_Device]"})
+            # Verify dispatch_push_to_devices was called for the critical alert
+            assert spy_dispatch.called
+            call_kwargs = spy_dispatch.call_args[1]
+            assert call_kwargs["severity"] == "CRITICAL"
+            assert call_kwargs["pond_id"] == 1
+            assert "Critical Low DO" in call_kwargs["title"]
+    finally:
+        # Clean up push token and alert
+        client.request("DELETE", "/api/v1/alerts/push-token", headers=headers, json={"token": "ExponentPushToken[Critical_Telemetry_Device]"})
+        db_fin = SessionLocal()
+        resolve_alert_by_type(db=db_fin, pond_id=1, alert_type="LOW_DO")
+        db_fin.close()

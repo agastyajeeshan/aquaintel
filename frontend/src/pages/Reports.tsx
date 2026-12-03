@@ -149,20 +149,20 @@ export const Reports: React.FC = () => {
 
             <div className="p-3.5 rounded-xl bg-[#F6F8F6] border border-[#E3EAE5]">
               <span className="text-[#68776F] block font-semibold">Active Standing Biomass</span>
-              <span className="text-lg font-bold text-[#172820] tabular-nums">{exec.total_biomass_kg.toLocaleString()} kg</span>
+              <span className="text-lg font-bold text-[#172820] tabular-nums">{exec?.total_biomass_kg?.toLocaleString?.() ?? "--"} kg</span>
               <span className="text-[10px] text-[#68776F] block tabular-nums">Avg: 1,245 kg / Ha</span>
             </div>
 
             <div className="p-3.5 rounded-xl bg-[#F6F8F6] border border-[#E3EAE5]">
               <span className="text-[#68776F] block font-semibold">Nutritional Feed Dispensed</span>
-              <span className="text-lg font-bold text-[#172820] tabular-nums">{exec.feed_dispensed_today_kg} kg</span>
+              <span className="text-lg font-bold text-[#172820] tabular-nums">{exec?.feed_dispensed_today_kg ?? "--"} kg</span>
               <span className="text-[10px] text-[#21845A] font-semibold block tabular-nums">FCR: 1.24 (-0.41 vs avg)</span>
             </div>
 
             <div className="p-3.5 rounded-xl bg-[#F6F8F6] border border-[#E3EAE5]">
               <span className="text-[#68776F] block font-semibold">Electricity Consumption</span>
-              <span className="text-lg font-bold text-[#172820] tabular-nums">{exec.energy_consumed_kwh} kWh</span>
-              <span className="text-[10px] text-[#168B91] font-semibold block tabular-nums">₹{exec.estimated_daily_energy_cost_inr.toLocaleString()}</span>
+              <span className="text-lg font-bold text-[#172820] tabular-nums">{exec?.energy_consumed_kwh ?? "--"} kWh</span>
+              <span className="text-[10px] text-[#168B91] font-semibold block tabular-nums">₹{exec?.estimated_daily_energy_cost_inr?.toLocaleString?.() ?? "--"}</span>
             </div>
           </div>
         </div>
@@ -188,7 +188,7 @@ export const Reports: React.FC = () => {
                   <tr key={p.pond_number} className="hover:bg-[#F6F8F6]">
                     <td className="py-2.5 px-3 font-bold text-[#172820]">Pond 0{p.pond_number}</td>
                     <td className="py-2.5 px-3 tabular-nums">{p.doc} Days</td>
-                    <td className="py-2.5 px-3 font-bold tabular-nums">{p.biomass_kg.toLocaleString()} kg</td>
+                    <td className="py-2.5 px-3 font-bold tabular-nums">{p?.biomass_kg?.toLocaleString?.() ?? "--"} kg</td>
                     <td className="py-2.5 px-3 font-bold text-[#21845A] tabular-nums">{p.survival_pct}%</td>
                     <td className="py-2.5 px-3">
                       <span className="font-bold text-xs">{p.status}</span>

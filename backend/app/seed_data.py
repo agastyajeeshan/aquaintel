@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import random
 import bcrypt
 from sqlalchemy.orm import Session
@@ -25,17 +25,7 @@ def seed_database(db: Session):
 
     print("[SEED] Seeding AquaIntel Database with 10-Hectare Commercial Farm Data...")
 
-    # 1. Users
-    users_data = [
-        User(username="admin", email="admin@aquaintel.io", hashed_password=hash_pw("admin123"), full_name="Dr. K. Srinivas (Agritech Director)", role="ADMIN", phone="+91 98480 11223", farm_id=1),
-        User(username="manager", email="manager@aquaintel.io", hashed_password=hash_pw("farm123"), full_name="V. Naresh (Farm General Manager)", role="FARM_MANAGER", phone="+91 98480 22334", farm_id=1),
-        User(username="operator", email="operator@aquaintel.io", hashed_password=hash_pw("operator123"), full_name="B. Venkat (Shift Field Lead)", role="OPERATOR", phone="+91 98480 33445", farm_id=1),
-        User(username="viewer", email="investor@aquaintel.io", hashed_password=hash_pw("viewer123"), full_name="Rajiv Menon (Aquaculture Analyst)", role="VIEWER", phone="+91 98480 44556", farm_id=1)
-    ]
-    db.add_all(users_data)
-    db.commit()
-
-    # 2. Farm
+    # 1. Farm (Created first to satisfy Foreign Key constraints for users and ponds)
     farm = Farm(
         name="AquaIntel Commercial Delta Estate",
         location="Nellore Coastal Belt, Andhra Pradesh, India",
@@ -48,6 +38,16 @@ def seed_database(db: Session):
     db.add(farm)
     db.commit()
     db.refresh(farm)
+
+    # 2. Users (Referencing farm.id)
+    users_data = [
+        User(username="admin", email="admin@aquaintel.io", hashed_password=hash_pw("admin123"), full_name="Dr. K. Srinivas (Agritech Director)", role="ADMIN", phone="+91 98480 11223", farm_id=farm.id),
+        User(username="manager", email="manager@aquaintel.io", hashed_password=hash_pw("farm123"), full_name="V. Naresh (Farm General Manager)", role="FARM_MANAGER", phone="+91 98480 22334", farm_id=farm.id),
+        User(username="operator", email="operator@aquaintel.io", hashed_password=hash_pw("operator123"), full_name="B. Venkat (Shift Field Lead)", role="OPERATOR", phone="+91 98480 33445", farm_id=farm.id),
+        User(username="viewer", email="investor@aquaintel.io", hashed_password=hash_pw("viewer123"), full_name="Rajiv Menon (Aquaculture Analyst)", role="VIEWER", phone="+91 98480 44556", farm_id=farm.id)
+    ]
+    db.add_all(users_data)
+    db.commit()
 
     # 3. 10 Ponds
     pond_specs = [
@@ -73,7 +73,7 @@ def seed_database(db: Session):
         ("water_level", "Ultrasonic Distance Sensor", "m", 1.0, 1.6, 1.2, 1.4),
     ]
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
 
     for p in pond_specs:
         pond = Pond(
@@ -482,6 +482,7 @@ def seed_database(db: Session):
         created_at=now - timedelta(hours=2)
     )
     db.add(sample_evt)
+    db.flush()
 
     sample_act = AutonomousActionRecord(
         action_id="ACT-INIT-AER-P08-1",
@@ -534,7 +535,7 @@ def seed_database(db: Session):
     seed_edge_gateway(db)
 
 def seed_edge_gateway(db: Session):
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     # 13. Edge-Cloud Hybrid Industrial Gateway & Remote Commands
     gw = db.query(FarmGateway).filter(FarmGateway.gateway_id == "GW-NELLORE-DELTA-01").first()
     if not gw:
@@ -557,6 +558,28 @@ def seed_edge_gateway(db: Session):
             lora_frequency_mhz=865.2
         )
         db.add(gw)
+
+    gw_lora = db.query(FarmGateway).filter(FarmGateway.gateway_id == "GW-LORA-CENTRAL-01").first()
+    if not gw_lora:
+        gw_lora = FarmGateway(
+            gateway_id="GW-LORA-CENTRAL-01",
+            farm_id=1,
+            name="LoRa Central Field Gateway",
+            status="ONLINE",
+            hardware_model="Dragino LPS8N / SX1302 LoRaWAN Gateway",
+            firmware_version="v3.1.0-gateway",
+            ip_address="192.168.1.150",
+            mac_address="B8:27:EB:4A:89:99",
+            auth_token_hash="sha256_mock_lora_token_hash",
+            hmac_secret="aquaintel_lora_gateway_secret_2026",
+            last_heartbeat_at=now,
+            connected_at=now - timedelta(days=30),
+            disconnected_at=None,
+            buffer_count=0,
+            local_storage_used_mb=12.4,
+            lora_frequency_mhz=865.2
+        )
+        db.add(gw_lora)
 
     cmd1 = db.query(RemoteCommandRecord).filter(RemoteCommandRecord.command_id == "CMD-REMOTE-A1F89C23").first()
     if not cmd1:
