@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useApp } from "../context/AppContext";
-import { api } from "../services/api";
+import { api, ENV } from "../services/api";
+import { getCoastalWeather } from "../services/coastalWeather";
 import {
   Waves,
   AlertTriangle,
@@ -70,8 +71,14 @@ export const Dashboard: React.FC = () => {
     setWeatherRefreshing(true);
     try {
       const result = await api.getWeatherCurrent();
-      if (!result?.weather) throw new Error("Weather response is empty");
-      setWeatherData(result.weather);
+      const weather = result?.weather;
+      if (!weather) throw new Error("Weather response is empty");
+      if (ENV.hostedDemo && weather.is_simulated && !weather.provider_name?.startsWith("SCENARIO_INJECTOR")) {
+        const providerWeather = await getCoastalWeather().catch(() => weather);
+        setWeatherData(providerWeather);
+      } else {
+        setWeatherData(weather);
+      }
       setWeatherLoadFailed(false);
     } catch {
       setWeatherLoadFailed(true);
