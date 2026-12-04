@@ -80,8 +80,8 @@ class Settings:
             )
         if self.is_production:
             supplied_secret = kwargs.get("SECRET_KEY", os.getenv("SECRET_KEY", ""))
-            if len(supplied_secret.strip()) < 48 or supplied_secret.lower().startswith(("aquaintel-", "change-me")):
-                raise RuntimeError("Production requires an explicitly configured random SECRET_KEY of at least 48 characters.")
+            if len(supplied_secret.strip()) < 32 or supplied_secret.lower().startswith(("aquaintel-", "change-me")):
+                raise RuntimeError("Production requires an explicitly configured random SECRET_KEY of at least 32 characters.")
         if self.HOSTED_DEMO:
             if not self.is_production or not 16 <= len(self.HOSTED_DEMO_PASSWORD.encode()) <= 72:
                 raise RuntimeError("Hosted demo requires production mode and a 16–72 byte faculty password.")
