@@ -1,6 +1,10 @@
 # AquaIntel cloud deployment report
 
-**Public status:** Pending verified deployment. A Vercel URL, Render URL and QR code will be recorded only after provider verification. No paid resource has been authorized.
+**Public status:** Vercel and Render are live. Faculty sign-in, 19 module pages, 20 authenticated reads, simulated telemetry, and cloud inference with Grad-CAM passed verification. No paid resource has been purchased for this deployment.
+
+- [Vercel frontend](https://aquaintel-sigma.vercel.app/)
+- [Render backend readiness](https://aquaintel-academic-api.onrender.com/ready)
+- Deployment commit `4f9ced3`
 
 ## Prepared hosting
 
@@ -20,6 +24,6 @@
 
 ## Remaining deployment checks
 
-Activate the free provider resources only after account access and branch review. Verify the Render build, live PostgreSQL, actual memory under full inference, Vercel-to-Render HTTPS and WebSocket connectivity, browser workflows, logout and rejected commands. Record the actual deployed commit and URLs, then generate the frontend QR code. Mobile API compatibility remains a separate test.
+The frontend QR code was generated and decoded back to the verified Vercel URL. The browser file picker, individual write controls, cloud peak memory, and native mobile device workflows remain unverified. See the [live test report](AQUAINTEL_LIVE_WEBSITE_TEST_REPORT.md) for the verified workflows.
 
 [Render free plan limits](https://render.com/docs/free) · [Render web service resources](https://render.com/articles/from-side-project-to-production-scaling-your-first-app)
