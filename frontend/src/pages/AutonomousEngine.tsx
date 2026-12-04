@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { api } from "../services/api";
+import { useApp } from "../context/AppContext";
 import {
   Bot,
   ShieldCheck,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 
 export const AutonomousEngine: React.FC = () => {
+  const { refreshData, isHardwareConnected } = useApp();
   const [status, setStatus] = useState<any>(null);
   const [decisions, setDecisions] = useState<any[]>([]);
   const [actions, setActions] = useState<any[]>([]);
@@ -112,10 +114,11 @@ export const AutonomousEngine: React.FC = () => {
       setActionFeedback(`Operating mode updated to ${newMode}`);
       setActionError(null);
       setModeConfirmModal(null);
-      fetchData();
+      await fetchData();
+      await refreshData();
       setTimeout(() => setActionFeedback(null), 4000);
     } catch (e: any) {
-      setActionError(`Failed to change mode: ${e.message}`);
+      setActionError(`Failed to change mode: ${e?.details?.detail || e.message}`);
       setTimeout(() => setActionError(null), 6000);
     }
   };
@@ -369,7 +372,7 @@ export const AutonomousEngine: React.FC = () => {
             </h2>
           </div>
           <span className="text-xs font-semibold text-[#1E6B4C] bg-[#E3F3E9] px-2.5 py-1 rounded-md">
-            Deterministic Protection Active
+            {isHardwareConnected ? "Hardware Relays Connected" : "Deterministic Protection (Software Simulation)"}
           </span>
         </div>
 
@@ -379,7 +382,7 @@ export const AutonomousEngine: React.FC = () => {
             { step: "2", title: "Risk Assessment", desc: "Emerson NH3 & multi-parameter evaluation", icon: Cpu },
             { step: "3", title: "Action Selection", desc: "Pre-authorized safety rules & interlocks", icon: ShieldCheck },
             { step: "4", title: "Command Dispatch", desc: "Anti-cycling hysteresis & secure dispatch", icon: Send },
-            { step: "5", title: "Relay Confirmation", desc: "Motor feedback & fault trip failover", icon: Radio },
+            { step: "5", title: isHardwareConnected ? "Relay Confirmation" : "Simulated Relay State", desc: isHardwareConnected ? "Motor feedback & fault trip failover" : "Software actuation logged (Hardware deferred)", icon: Radio },
             { step: "6", title: "Recovery Verified", desc: "Sensors confirm pond parameter restoration", icon: FileCheck },
           ].map((item) => {
             const Icon = item.icon;

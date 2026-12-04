@@ -1,9 +1,11 @@
 from pathlib import Path
 from typing import Optional
+from io import BytesIO
 import sys
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from PIL import Image
 
 from ..core.cv_analyzer import shrimp_cv_analyzer
 from ..core.security import get_current_active_user
@@ -30,7 +32,16 @@ async def analyze_visual(
     filename = "sample_tray.jpg"
 
     if file:
-        image_bytes = await file.read()
+        image_bytes = await file.read(MAX_UPLOAD_IMAGE_BYTES + 1)
+        if len(image_bytes) > MAX_UPLOAD_IMAGE_BYTES:
+            raise HTTPException(status_code=413, detail="Image exceeds the upload limit.")
+        try:
+            with Image.open(BytesIO(image_bytes)) as image:
+                accepted = image.format in {"JPEG", "PNG", "WEBP"} and image.width * image.height <= 12_000_000
+        except (OSError, Image.DecompressionBombError):
+            accepted = False
+        if not accepted:
+            raise HTTPException(status_code=415, detail="Use a JPEG, PNG or WebP image of at most 12 megapixels.")
         filename = file.filename
     else:
         # Generate representative sample image bytes (synthetic minimal JPEG or dummy bytes)

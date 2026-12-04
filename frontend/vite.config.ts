@@ -1,20 +1,20 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+const backendPort = process.env.AQUAINTEL_BACKEND_PORT || '8000'
+const proxy = {
+  '/api': { target: `http://127.0.0.1:${backendPort}`, changeOrigin: true },
+  '/ws': { target: `ws://127.0.0.1:${backendPort}`, ws: true },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
   server: {
-    proxy: {
-      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true },
-      '/ws': { target: 'ws://127.0.0.1:8000', ws: true },
-    },
+    proxy,
   },
   preview: {
-    proxy: {
-      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true },
-      '/ws': { target: 'ws://127.0.0.1:8000', ws: true },
-    },
+    proxy,
   },
   build: {
     rollupOptions: {

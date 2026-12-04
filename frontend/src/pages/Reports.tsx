@@ -10,41 +10,51 @@ import {
 export const Reports: React.FC = () => {
   const [reportData, setReportData] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeReportType, setActiveReportType] = useState<string>("daily");
+  const [selectedPondFilter, setSelectedPondFilter] = useState<string>("ALL");
+
+  const loadReport = async () => {
+    try {
+      setLoading(true);
+      setLoadError(null);
+      const pondArg = selectedPondFilter === "ALL" ? undefined : Number(selectedPondFilter);
+      const res = await api.getDailyReport(activeReportType, pondArg);
+      setReportData(res);
+    } catch (e: any) {
+      console.warn("Failed to load report", e);
+      setLoadError(e?.details?.detail || e?.message || "Failed to load compliance report from backend.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const loadDaily = async () => {
-      try {
-        setLoading(true);
-        const res = await api.getDailyReport();
-        setReportData(res);
-      } catch (e) {
-        console.warn("Failed to load report", e);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadDaily();
-  }, [activeReportType]);
+    void loadReport();
+  }, [activeReportType, selectedPondFilter]);
 
   const handlePrint = () => {
     window.print();
   };
 
-  const exec = reportData?.executive_summary || {
-    total_ponds: 10,
-    healthy_count: 8,
-    warning_count: 1,
-    critical_count: 1,
-    total_biomass_kg: 12450,
-    feed_dispensed_today_kg: 384,
-    energy_consumed_kwh: 395,
-    estimated_daily_energy_cost_inr: 2962.5,
-    unresolved_alerts_count: 3,
+  const exec = reportData?.executive_summary ?? {
+    total_ponds: "--",
+    healthy_count: "--",
+    warning_count: "--",
+    critical_count: "--",
+    total_biomass_kg: "--",
+    avg_biomass_per_ha_kg: "--",
+    average_fcr: "--",
+    feed_dispensed_today_kg: "--",
+    energy_consumed_kwh: "--",
+    estimated_daily_energy_cost_inr: "--",
+    unresolved_alerts_count: "--",
   };
 
   const ponds = reportData?.pond_status_table || [];
   const alerts = reportData?.active_alerts || [];
+  const feedingLogs = reportData?.feeding_logs || [];
+  const diseasePreds = reportData?.disease_predictions || [];
 
   return (
     <div className="space-y-6">
@@ -64,7 +74,19 @@ export const Reports: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={selectedPondFilter}
+            onChange={(e) => setSelectedPondFilter(e.target.value)}
+            aria-label="Filter report by pond"
+            className="soft-input py-1.5 px-3 text-xs"
+          >
+            <option value="ALL">All Ponds</option>
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((p) => (
+              <option key={p} value={String(p)}>Pond {String(p).padStart(2, "0")}</option>
+            ))}
+          </select>
+
           <button
             onClick={handlePrint}
             className="btn-secondary text-xs flex items-center space-x-1.5 py-2 px-3.5"
@@ -74,7 +96,7 @@ export const Reports: React.FC = () => {
           </button>
 
           <a
-            href={ENV.getExportCsvUrl()}
+            href={ENV.getExportCsvUrl(activeReportType, selectedPondFilter === "ALL" ? undefined : Number(selectedPondFilter))}
             download
             className="btn-primary text-xs flex items-center space-x-1.5 py-2 px-3.5"
           >
@@ -83,6 +105,13 @@ export const Reports: React.FC = () => {
           </a>
         </div>
       </div>
+
+      {loadError && (
+        <div className="p-4 rounded-xl bg-[#FDF2F2] border border-[#F7C8C8] text-[#A32D2D] text-xs font-semibold flex items-center justify-between gap-2">
+          <span>Compliance report unavailable: {loadError}</span>
+          <button type="button" onClick={() => void loadReport()} className="underline font-bold">Retry</button>
+        </div>
+      )}
 
       {/* Report Type Selector Tabs */}
       <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
@@ -144,19 +173,25 @@ export const Reports: React.FC = () => {
             <div className="p-3.5 rounded-xl bg-[#F6F8F6] border border-[#E3EAE5]">
               <span className="text-[#68776F] block font-semibold">Total Ponds Monitored</span>
               <span className="text-lg font-bold text-[#172820] tabular-nums">{exec.total_ponds} Ponds</span>
-              <span className="text-[10px] text-[#68776F] block">8 Healthy • 1 Warning • 1 Critical</span>
+              <span className="text-[10px] text-[#68776F] block">
+                {exec.healthy_count} Healthy • {exec.warning_count} Warning • {exec.critical_count} Critical
+              </span>
             </div>
 
             <div className="p-3.5 rounded-xl bg-[#F6F8F6] border border-[#E3EAE5]">
               <span className="text-[#68776F] block font-semibold">Active Standing Biomass</span>
               <span className="text-lg font-bold text-[#172820] tabular-nums">{exec?.total_biomass_kg?.toLocaleString?.() ?? "--"} kg</span>
-              <span className="text-[10px] text-[#68776F] block tabular-nums">Avg: 1,245 kg / Ha</span>
+              <span className="text-[10px] text-[#68776F] block tabular-nums">
+                Avg: {exec?.avg_biomass_per_ha_kg?.toLocaleString?.() ?? "--"} kg / Ha
+              </span>
             </div>
 
             <div className="p-3.5 rounded-xl bg-[#F6F8F6] border border-[#E3EAE5]">
               <span className="text-[#68776F] block font-semibold">Nutritional Feed Dispensed</span>
               <span className="text-lg font-bold text-[#172820] tabular-nums">{exec?.feed_dispensed_today_kg ?? "--"} kg</span>
-              <span className="text-[10px] text-[#21845A] font-semibold block tabular-nums">FCR: 1.24 (-0.41 vs avg)</span>
+              <span className="text-[10px] text-[#21845A] font-semibold block tabular-nums">
+                Target FCR: {exec?.average_fcr ?? "--"}
+              </span>
             </div>
 
             <div className="p-3.5 rounded-xl bg-[#F6F8F6] border border-[#E3EAE5]">
@@ -167,36 +202,120 @@ export const Reports: React.FC = () => {
           </div>
         </div>
 
-        {/* Ponds Census Table */}
+        {/* Category-Specific Data Table */}
         <div className="space-y-2">
           <h3 className="text-xs font-bold text-[#68776F] uppercase tracking-wider">
-            2. Pond-by-Pond Biological Census
+            2. {activeReportType === "water" ? "Pond Water Quality Telemetry Log" : activeReportType === "feed" ? "Feeding & FCR Audit Breakdown" : activeReportType === "disease" ? "Disease Risk Biosecurity Screening (Experimental)" : activeReportType === "energy" ? "Aeration & Energy Consumption Breakdown" : "Pond-by-Pond Biological Census"}
           </h3>
           <div className="overflow-x-auto border border-[#E3EAE5] rounded-xl">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#F6F8F6] text-[#68776F] font-semibold uppercase tracking-wider border-b border-[#E3EAE5]">
-                <tr>
-                  <th className="py-2.5 px-3">Pond #</th>
-                  <th className="py-2.5 px-3">DOC (Age)</th>
-                  <th className="py-2.5 px-3">Est. Biomass (kg)</th>
-                  <th className="py-2.5 px-3">Survival Rate</th>
-                  <th className="py-2.5 px-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E3EAE5] text-[#172820]">
-                {ponds.map((p: any) => (
-                  <tr key={p.pond_number} className="hover:bg-[#F6F8F6]">
-                    <td className="py-2.5 px-3 font-bold text-[#172820]">Pond 0{p.pond_number}</td>
-                    <td className="py-2.5 px-3 tabular-nums">{p.doc} Days</td>
-                    <td className="py-2.5 px-3 font-bold tabular-nums">{p?.biomass_kg?.toLocaleString?.() ?? "--"} kg</td>
-                    <td className="py-2.5 px-3 font-bold text-[#21845A] tabular-nums">{p.survival_pct}%</td>
-                    <td className="py-2.5 px-3">
-                      <span className="font-bold text-xs">{p.status}</span>
-                    </td>
+            {activeReportType === "disease" ? (
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#F6F8F6] text-[#68776F] font-semibold uppercase tracking-wider border-b border-[#E3EAE5]">
+                  <tr>
+                    <th className="py-2.5 px-3">Pond #</th>
+                    <th className="py-2.5 px-3">Condition / Pathogen</th>
+                    <th className="py-2.5 px-3">Risk Score</th>
+                    <th className="py-2.5 px-3">Level</th>
+                    <th className="py-2.5 px-3">Notes (Non-Clinical)</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#E3EAE5] text-[#172820]">
+                  {diseasePreds.map((dp: any, idx: number) => (
+                    <tr key={idx} className="hover:bg-[#F6F8F6]">
+                      <td className="py-2.5 px-3 font-bold">Pond {String(dp.pond_id).padStart(2, "0")}</td>
+                      <td className="py-2.5 px-3 font-semibold">{dp.disease_name}</td>
+                      <td className="py-2.5 px-3 tabular-nums">{dp.risk_score}%</td>
+                      <td className="py-2.5 px-3 font-bold">{dp.risk_level}</td>
+                      <td className="py-2.5 px-3 text-[#68776F]">{dp.explanation}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : activeReportType === "feed" && feedingLogs.length > 0 ? (
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#F6F8F6] text-[#68776F] font-semibold uppercase tracking-wider border-b border-[#E3EAE5]">
+                  <tr>
+                    <th className="py-2.5 px-3">Pond #</th>
+                    <th className="py-2.5 px-3">Dispensed (kg)</th>
+                    <th className="py-2.5 px-3">Planned (kg)</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3">Audit Note</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E3EAE5] text-[#172820]">
+                  {feedingLogs.map((fl: any, idx: number) => (
+                    <tr key={idx} className="hover:bg-[#F6F8F6]">
+                      <td className="py-2.5 px-3 font-bold">Pond {String(fl.pond_id).padStart(2, "0")}</td>
+                      <td className="py-2.5 px-3 tabular-nums font-bold">{fl.amount_kg} kg</td>
+                      <td className="py-2.5 px-3 tabular-nums">{fl.planned_amount_kg} kg</td>
+                      <td className="py-2.5 px-3 font-bold">{fl.status}</td>
+                      <td className="py-2.5 px-3 text-[#68776F]">{fl.reason}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#F6F8F6] text-[#68776F] font-semibold uppercase tracking-wider border-b border-[#E3EAE5]">
+                  <tr>
+                    <th className="py-2.5 px-3">Pond #</th>
+                    {activeReportType === "water" ? (
+                      <>
+                        <th className="py-2.5 px-3">DO (mg/L)</th>
+                        <th className="py-2.5 px-3">Temp (°C)</th>
+                        <th className="py-2.5 px-3">pH</th>
+                        <th className="py-2.5 px-3">TAN (mg/L)</th>
+                        <th className="py-2.5 px-3">Salinity (ppt)</th>
+                      </>
+                    ) : activeReportType === "energy" ? (
+                      <>
+                        <th className="py-2.5 px-3">Active Aerators</th>
+                        <th className="py-2.5 px-3">Energy (kWh)</th>
+                        <th className="py-2.5 px-3">Est. Cost (₹)</th>
+                        <th className="py-2.5 px-3">Status</th>
+                      </>
+                    ) : (
+                      <>
+                        <th className="py-2.5 px-3">DOC (Age)</th>
+                        <th className="py-2.5 px-3">Est. Biomass (kg)</th>
+                        <th className="py-2.5 px-3">Survival Rate</th>
+                        <th className="py-2.5 px-3">Status</th>
+                      </>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E3EAE5] text-[#172820]">
+                  {ponds.map((p: any) => (
+                    <tr key={p.pond_number} className="hover:bg-[#F6F8F6]">
+                      <td className="py-2.5 px-3 font-bold text-[#172820]">Pond {String(p.pond_number).padStart(2, "0")}</td>
+                      {activeReportType === "water" ? (
+                        <>
+                          <td className="py-2.5 px-3 tabular-nums font-bold">{p.do_mg_l ?? "--"}</td>
+                          <td className="py-2.5 px-3 tabular-nums">{p.temp_c ?? "--"}</td>
+                          <td className="py-2.5 px-3 tabular-nums">{p.ph ?? "--"}</td>
+                          <td className="py-2.5 px-3 tabular-nums">{p.ammonia_mg_l ?? "--"}</td>
+                          <td className="py-2.5 px-3 tabular-nums">{p.salinity_ppt ?? "--"}</td>
+                        </>
+                      ) : activeReportType === "energy" ? (
+                        <>
+                          <td className="py-2.5 px-3 tabular-nums">{p.active_aerators ?? 0} Units</td>
+                          <td className="py-2.5 px-3 tabular-nums font-bold">{p.energy_kwh ?? 0} kWh</td>
+                          <td className="py-2.5 px-3 tabular-nums">₹{((p.energy_kwh ?? 0) * 7.5).toFixed(2)}</td>
+                          <td className="py-2.5 px-3 font-bold text-xs">{p.status}</td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="py-2.5 px-3 tabular-nums">{p.doc} Days</td>
+                          <td className="py-2.5 px-3 font-bold tabular-nums">{p?.biomass_kg?.toLocaleString?.() ?? "--"} kg</td>
+                          <td className="py-2.5 px-3 font-bold text-[#21845A] tabular-nums">{p.survival_pct}%</td>
+                          <td className="py-2.5 px-3 font-bold text-xs">{p.status}</td>
+                        </>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         </div>
 

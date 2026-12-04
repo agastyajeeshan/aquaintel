@@ -50,13 +50,19 @@ export const ComputerVision: React.FC = () => {
           api.getCVSamples(),
         ]);
 
-        if (mStatus.status === "fulfilled") setModelStatus(mStatus.value);
+        if (mStatus.status === "fulfilled") {
+          setModelStatus(mStatus.value);
+        } else {
+          setCvError("Unable to load Phase 4D.5.2 model status from backend.");
+        }
         if (dSamples.status === "fulfilled" && Array.isArray(dSamples.value)) {
           setDiseaseSamples(dSamples.value);
           if (dSamples.value.length > 0) {
             const first = dSamples.value[0];
             await classifyValidationSample(first.sample_id, 0.6);
           }
+        } else {
+          setCvError("Curated validation specimens unavailable (check backend connection or session permissions).");
         }
         if (traySamples.status === "fulfilled" && Array.isArray(traySamples.value)) {
           setSamples(traySamples.value);
@@ -173,16 +179,34 @@ export const ComputerVision: React.FC = () => {
 
         <div className="flex items-center gap-2">
           {activeTab === "pathology" ? (
-            <label className="btn-primary text-xs flex items-center space-x-2 py-2 px-3.5 cursor-pointer">
-              <Upload className="h-4 w-4" />
-              <span>Upload Shrimp Specimen Image</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleDiseaseUpload}
-                className="hidden"
-              />
-            </label>
+            <>
+              {uploadedDiseaseFile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUploadedDiseaseFile(null);
+                    if (diseaseSamples.length > 0) {
+                      void classifyValidationSample(diseaseSamples[0].sample_id);
+                    } else {
+                      setCvDiseaseResult(null);
+                    }
+                  }}
+                  className="btn-secondary text-xs py-2 px-3"
+                >
+                  Clear Upload ({uploadedDiseaseFile.name.slice(0, 16)})
+                </button>
+              )}
+              <label className="btn-primary text-xs flex items-center space-x-2 py-2 px-3.5 cursor-pointer">
+                <Upload className="h-4 w-4" />
+                <span>Upload Shrimp Specimen Image</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleDiseaseUpload}
+                  className="hidden"
+                />
+              </label>
+            </>
           ) : (
             <label className="btn-primary text-xs flex items-center space-x-2 py-2 px-3.5 cursor-pointer">
               <Upload className="h-4 w-4" />
@@ -300,6 +324,11 @@ export const ComputerVision: React.FC = () => {
               </div>
             </div>
 
+            {diseaseSamples.length === 0 ? (
+              <div className="p-4 rounded-xl bg-[#F6F8F6] border border-[#E3EAE5] text-xs text-[#68776F]">
+                No validation specimens loaded. Upload a shrimp photo above or verify backend dataset availability.
+              </div>
+            ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               {diseaseSamples.map((s) => {
                 const isSelected = activeSpecimenId === s.sample_id && !uploadedDiseaseFile;
@@ -329,6 +358,7 @@ export const ComputerVision: React.FC = () => {
                 );
               })}
             </div>
+            )}
           </div>
 
           {cvError && (

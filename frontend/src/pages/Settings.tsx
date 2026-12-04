@@ -11,59 +11,72 @@ import {
 } from "lucide-react";
 
 export const Settings: React.FC = () => {
-  const { currentUser, setCurrentUser } = useApp();
-  const [thresholds, setThresholds] = useState<any>({
-    do_emergency_threshold: 3.8,
-    do_boost_threshold: 4.8,
-    do_standby_threshold: 6.8,
-    temp_max_threshold: 33.5,
-    temp_min_threshold: 26.0,
-    ammonia_warning_threshold: 0.08,
-    ph_min_threshold: 7.5,
-    ph_max_threshold: 8.5,
-    hysteresis_minutes: 10,
-    auto_emergency_aeration: true,
-    auto_feeding_cutoff: true,
-  });
+  const { currentUser, isAuthenticated, setActivePage } = useApp();
+  const [thresholds, setThresholds] = useState<any>(null);
 
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saveMsg, setSaveMsg] = useState<string>("");
+  const [saveError, setSaveError] = useState<string>("");
+
+  const loadSettings = async () => {
+    try {
+      setLoading(true);
+      setLoadError(null);
+      const [settRes, userRes] = await Promise.allSettled([
+        api.getSettings(),
+        api.getUsers(),
+      ]);
+      if (settRes.status === "fulfilled" && settRes.value) {
+        setThresholds(settRes.value);
+      } else {
+        setThresholds(null);
+        setLoadError(
+          settRes.status === "rejected"
+            ? settRes.reason?.details?.detail || settRes.reason?.message || "Failed to load farm settings from backend."
+            : "Farm settings payload missing."
+        );
+      }
+      if (userRes.status === "fulfilled" && Array.isArray(userRes.value)) {
+        setUsers(userRes.value);
+      }
+    } catch (e: any) {
+      console.warn("Failed to load settings", e);
+      setLoadError(e?.message || "Failed to connect to settings backend.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const loadSettings = async () => {
-      try {
-        setLoading(true);
-        const [sett, userList] = await Promise.all([
-          api.getSettings(),
-          api.getUsers(),
-        ]);
-        if (sett) setThresholds(sett);
-        if (userList) setUsers(userList);
-      } catch (e) {
-        console.warn("Failed to load settings", e);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadSettings();
+    void loadSettings();
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!thresholds) return;
+    setSaveError("");
+    setSaveMsg("");
+    if (
+      thresholds.do_emergency_threshold >= thresholds.do_boost_threshold ||
+      thresholds.do_boost_threshold >= thresholds.do_standby_threshold
+    ) {
+      setSaveError("Threshold validation failed: require DO Emergency < DO Boost < DO Standby.");
+      return;
+    }
     try {
       await api.updateSettings(thresholds);
-      setSaveMsg("Farm thresholds & configuration saved successfully.");
+      setSaveMsg("Farm thresholds & configuration saved to database successfully.");
       setTimeout(() => setSaveMsg(""), 3500);
     } catch (e: any) {
-      setSaveMsg("Failed to save settings: " + e.message);
+      setSaveError("Failed to save settings: " + (e?.details?.detail || e.message));
     }
   };
 
   const handleRoleSwitch = (u: any) => {
-    setCurrentUser(u);
-    setSaveMsg(`Switched active demo user to ${u.full_name} (${u.role})`);
-    setTimeout(() => setSaveMsg(""), 3500);
+    setSaveMsg(`Switching to ${u.full_name} (${u.role}) requires authenticated JWT sign-in via the Sign In portal.`);
+    setTimeout(() => setActivePage("auth"), 800);
   };
 
   return (
@@ -86,12 +99,26 @@ export const Settings: React.FC = () => {
 
         <button
           onClick={handleSave}
-          className="btn-primary text-xs flex items-center space-x-2 py-2 px-4"
+          disabled={!thresholds || Boolean(loadError)}
+          className="btn-primary text-xs flex items-center space-x-2 py-2 px-4 disabled:opacity-50"
         >
           <Save className="h-4 w-4" />
           <span>Save Thresholds</span>
         </button>
       </div>
+
+      {loadError && (
+        <div className="p-4 rounded-xl bg-[#FDF2F2] border border-[#F7C8C8] text-[#A32D2D] text-xs font-semibold flex items-center justify-between gap-2">
+          <span>Backend Settings Unavailable: {loadError}</span>
+          <button type="button" onClick={() => void loadSettings()} className="underline font-bold">Retry</button>
+        </div>
+      )}
+
+      {saveError && (
+        <div className="p-3.5 rounded-xl bg-[#FDF2F2] border border-[#F7C8C8] text-[#A32D2D] text-xs font-semibold">
+          {saveError}
+        </div>
+      )}
 
       {saveMsg && (
         <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs font-semibold flex items-center space-x-2 shadow-soft">
@@ -100,7 +127,8 @@ export const Settings: React.FC = () => {
         </div>
       )}
 
-      {/* Thresholds Form */}
+      {/* Thresholds Form — rendered only after confirmed backend load */}
+      {thresholds ? (
       <form onSubmit={handleSave} className="soft-card p-6 space-y-6">
         <div className="flex items-center space-x-2.5 pb-3 border-b border-[#E3EAE5]">
           <div className="p-2 rounded-xl bg-[#E3F3E9] text-[#247653]">
@@ -224,6 +252,9 @@ export const Settings: React.FC = () => {
           </label>
         </div>
       </form>
+      ) : !loading && !loadError ? (
+        <div className="soft-card p-6 text-xs text-[#68776F]">No persisted farm thresholds returned by backend.</div>
+      ) : null}
 
       {/* User Management & Role Switcher */}
       <div className="soft-card overflow-hidden">
@@ -252,7 +283,7 @@ export const Settings: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-[#E3EAE5] text-[#172820]">
               {users.map((u) => {
-                const isCurrent = currentUser.username === u.username;
+                const isCurrent = isAuthenticated && currentUser.username === u.username;
                 return (
                   <tr key={u.id} className="hover:bg-[#F6F8F6] transition-colors">
                     <td className="py-3.5 px-4 font-bold text-[#172820]">

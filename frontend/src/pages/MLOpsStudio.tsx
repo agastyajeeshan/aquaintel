@@ -57,7 +57,9 @@ export const MLOpsStudio: React.FC = () => {
         api.listActiveLearningCandidates(effectiveFarmId),
         api.listTrainingJobs(effectiveFarmId),
         api.listMLOpsEvaluations(effectiveFarmId),
-        api.getGovernanceHistory(effectiveFarmId, "tenant"),
+        isDemoMode
+          ? Promise.resolve({ approvals: [], promotions: [] })
+          : api.getGovernanceHistory(effectiveFarmId, "tenant"),
       ]);
 
       if (ovRes.status === "fulfilled") setOverview(ovRes.value);
@@ -80,7 +82,7 @@ export const MLOpsStudio: React.FC = () => {
 
   useEffect(() => {
     loadAll();
-  }, []);
+  }, [isDemoMode, effectiveFarmId, currentUser?.role]);
 
   const handleValidateDataset = async (versionId: string) => {
     setActionMsg(null);

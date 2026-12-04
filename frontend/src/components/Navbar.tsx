@@ -12,6 +12,8 @@ import {
   AlertOctagon,
   RefreshCw,
   Menu,
+  LogIn,
+  LogOut,
 } from "lucide-react";
 
 export const Navbar: React.FC = () => {
@@ -23,6 +25,9 @@ export const Navbar: React.FC = () => {
     offlineQueueCount,
     activeAlertsCount,
     currentUser,
+    isAuthenticated,
+    isHardwareConnected,
+    logoutSession,
     setIsSimulateModalOpen,
     setActivePage,
     refreshData,
@@ -30,17 +35,20 @@ export const Navbar: React.FC = () => {
     lastUpdated,
     dataSource,
     apiError,
+    apiStatusCode,
     isMobileMenuOpen,
     setIsMobileMenuOpen,
   } = useApp();
 
-  const [secondsAgo, setSecondsAgo] = useState<number>(0);
+  const [secondsAgo, setSecondsAgo] = useState<number | null>(null);
 
   useEffect(() => {
     const updateDiff = () => {
       if (lastUpdated) {
         const diff = Math.max(0, Math.floor((Date.now() - new Date(lastUpdated).getTime()) / 1000));
         setSecondsAgo(diff);
+      } else {
+        setSecondsAgo(null);
       }
     };
     updateDiff();
@@ -49,11 +57,15 @@ export const Navbar: React.FC = () => {
   }, [lastUpdated]);
 
   const handleToggleOffline = async () => {
+    if (apiError) {
+      await refreshData();
+      return;
+    }
     const nextState = !isOffline;
     setIsOffline(nextState);
     try {
       await api.toggleOffline(nextState);
-      refreshData();
+      await refreshData();
     } catch (e) {
       console.warn("Failed to toggle offline on backend", e);
     }
@@ -64,44 +76,50 @@ export const Navbar: React.FC = () => {
       case "LIVE":
         return (
           <div
-            title={`Core Backend Telemetry • Data Source: ${dataSource} (Physical Hardware Integration Deferred)`}
+            title={`Backend Telemetry Linked • Data Source: ${dataSource}`}
             className="hidden lg:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-[#E3F3E9] border border-[#C6E7D2] text-[11px] font-bold text-[#247653] whitespace-nowrap shrink-0"
           >
             <span className="h-2 w-2 rounded-full bg-[#21845A] animate-pulse" />
             <span>CORE STREAM</span>
-            <span className="text-[10px] text-[#247653]/70 font-medium tabular-nums">({secondsAgo}s)</span>
+            {secondsAgo !== null && (
+              <span className="text-[10px] text-[#247653]/70 font-medium tabular-nums">({secondsAgo}s)</span>
+            )}
           </div>
         );
       case "DEMO":
         return (
           <div
-            title={`Simulation Engine Active • Data Source: ${dataSource}`}
+            title={`Simulated Software Mode • Data Source: ${dataSource}`}
             className="hidden lg:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-[#EFF4F0] border border-[#E3EAE5] text-[11px] font-bold text-[#174D39] whitespace-nowrap shrink-0"
           >
             <FlaskConical className="h-3.5 w-3.5 text-[#168B91]" />
-            <span>SIMULATION</span>
-            <span className="text-[10px] text-[#718078] font-medium tabular-nums">({secondsAgo}s)</span>
+            <span>SIMULATED DEMO</span>
+            {secondsAgo !== null && (
+              <span className="text-[10px] text-[#718078] font-medium tabular-nums">({secondsAgo}s)</span>
+            )}
           </div>
         );
       case "OFFLINE":
         return (
           <div
-            title={`Offline FIFO Spool Active • ${offlineQueueCount} packets queued`}
+            title={`Offline Edge Simulation Active • ${offlineQueueCount} packets queued`}
             className="hidden sm:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-[#FEF7EC] border border-[#F6DFB3] text-[11px] font-bold text-[#B7791F] whitespace-nowrap shrink-0"
           >
             <WifiOff className="h-3.5 w-3.5 text-[#B7791F]" />
-            <span>OFFLINE ({offlineQueueCount})</span>
+            <span>EDGE OFFLINE ({offlineQueueCount})</span>
           </div>
         );
       case "CACHED":
         return (
           <div
-            title="Backend or WebSocket disconnected. Showing last known cached values."
+            title="Live WebSocket stream interrupted; using HTTP polling / cached telemetry."
             className="hidden lg:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-[#F1F5F9] border border-[#CBD5E1] text-[11px] font-bold text-[#475569] whitespace-nowrap shrink-0"
           >
             <Database className="h-3.5 w-3.5 text-[#64748B]" />
-            <span>CACHED</span>
-            <span className="text-[10px] text-[#64748B] tabular-nums">({secondsAgo}s)</span>
+            <span>POLLING / CACHED</span>
+            {secondsAgo !== null && (
+              <span className="text-[10px] text-[#64748B] tabular-nums">({secondsAgo}s)</span>
+            )}
           </div>
         );
       case "CONNECTING":
@@ -112,16 +130,27 @@ export const Navbar: React.FC = () => {
           </div>
         );
       case "ERROR":
-      default:
+      default: {
+        const badgeText =
+          apiStatusCode === 401
+            ? "AUTH REQUIRED"
+            : apiStatusCode === 403
+            ? "ACCESS DENIED"
+            : apiStatusCode !== null && apiStatusCode >= 500
+            ? `API ERROR (${apiStatusCode})`
+            : "BACKEND UNREACHABLE";
         return (
-          <div
-            title={apiError || "API communication failure"}
-            className="hidden sm:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-[#FDF2F2] border border-[#F7C8C8] text-[11px] font-bold text-[#C84040] whitespace-nowrap shrink-0"
+          <button
+            type="button"
+            onClick={() => void (apiStatusCode === 401 ? setActivePage("auth") : refreshData())}
+            title={`${apiError || "Backend API unreachable"} — Click to ${apiStatusCode === 401 ? "sign in" : "retry connection"}`}
+            className="hidden sm:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-[#FDF2F2] border border-[#F7C8C8] text-[11px] font-bold text-[#C84040] whitespace-nowrap shrink-0 hover:bg-[#FCE8E8]"
           >
             <AlertOctagon className="h-3.5 w-3.5 text-[#C84040]" />
-            <span>LINK ERROR</span>
-          </div>
+            <span>{badgeText}</span>
+          </button>
         );
+      }
     }
   };
 
@@ -171,18 +200,18 @@ export const Navbar: React.FC = () => {
           <div className="hidden md:flex items-center bg-[#EFF4F0] rounded-xl p-0.5 border border-[#E3EAE5] text-xs font-semibold shrink-0">
             <button
               onClick={() => setIsDemoMode(false)}
-              title="Switch to Real Physical Hardware Mode"
+              title="Switch to Persisted Backend Database Telemetry (Software Mode • Hardware Deferred)"
               className={`px-2.5 py-1 rounded-lg transition-all text-[11px] whitespace-nowrap ${
                 !isDemoMode
                   ? "bg-white text-[#1C2922] shadow-[0_1px_3px_rgba(30,60,45,0.06)] font-bold"
                   : "text-[#718078] hover:text-[#1C2922]"
               }`}
             >
-              REAL DATA
+              DB TELEMETRY
             </button>
             <button
               onClick={() => setIsDemoMode(true)}
-              title="Switch to Deterministic Coastal Aquaculture Simulator"
+              title="Switch to Deterministic Coastal Aquaculture Simulator (Software Only)"
               className={`px-2.5 py-1 rounded-lg transition-all text-[11px] whitespace-nowrap ${
                 isDemoMode
                   ? "bg-[#247653] text-white shadow-[0_1px_4px_rgba(36,118,83,0.25)] font-bold"
@@ -193,21 +222,42 @@ export const Navbar: React.FC = () => {
             </button>
           </div>
 
-          {/* Offline Mode Toggle & Queue Badge */}
+          {/* Software-Only Hardware Indicator */}
+          {!isHardwareConnected && (
+            <span
+              title="Physical sensors & Modbus relays are deferred in this software phase"
+              className="hidden 2xl:inline-flex items-center px-2 py-1 rounded-lg bg-[#F6F8F6] border border-[#E3EAE5] text-[10px] font-semibold text-[#68776F] whitespace-nowrap shrink-0"
+            >
+              Hardware: Simulated Only
+            </span>
+          )}
+
+          {/* Connectivity / Offline Mode Toggle & Queue Badge (never shows green ONLINE during API error) */}
           <button
             onClick={handleToggleOffline}
             title={
-              isOffline
+              apiError
+                ? `Backend unreachable (${apiError}). Click to retry connection.`
+                : isOffline
                 ? `Offline Mode Active (${offlineQueueCount} packets queued locally)`
-                : "Online Mode Active (Live Telemetry)"
+                : "Backend API Linked — Click to test offline FIFO buffer mode"
             }
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all whitespace-nowrap shrink-0 ${
-              isOffline
+              apiError
+                ? "bg-[#FDF2F2] text-[#C84040] border-[#F7C8C8]"
+                : isOffline
                 ? "bg-[#FEF7EC] text-[#B7791F] border-[#F6DFB3]"
                 : "bg-white text-[#718078] border-[#E3EAE5] hover:bg-[#EFF4F0] hover:text-[#1C2922]"
             }`}
           >
-            {isOffline ? (
+            {apiError ? (
+              <>
+                <WifiOff className="h-3.5 w-3.5 text-[#C84040] shrink-0" />
+                <span className="hidden sm:inline text-[#C84040]">
+                  {apiStatusCode && apiStatusCode !== 408 && apiStatusCode < 500 ? `HTTP ${apiStatusCode}` : "LINK LOST"}
+                </span>
+              </>
+            ) : isOffline ? (
               <>
                 <WifiOff className="h-3.5 w-3.5 text-[#B7791F] shrink-0" />
                 <span className="hidden sm:inline">OFFLINE</span>
@@ -218,7 +268,7 @@ export const Navbar: React.FC = () => {
             ) : (
               <>
                 <Wifi className="h-3.5 w-3.5 text-[#21845A] shrink-0" />
-                <span className="hidden sm:inline text-[#21845A]">ONLINE</span>
+                <span className="hidden sm:inline text-[#21845A]">API LINKED</span>
               </>
             )}
           </button>
@@ -249,25 +299,50 @@ export const Navbar: React.FC = () => {
             )}
           </button>
 
-          {/* User Profile Pill (Opens Login / Profile Switcher) */}
-          <button
-            type="button"
-            onClick={() => setActivePage("auth")}
-            title={`${currentUser.full_name} • ${currentUser.role.replace("_", " ")} (Click to Sign In / Switch Operator)`}
-            className="flex items-center gap-2 pl-2 border-l border-[#E3EAE5] shrink-0 cursor-pointer hover:opacity-85 transition-opacity text-left"
-          >
-            <div className="h-8 w-8 rounded-full bg-[#E3F3E9] border border-[#C6E7D2] flex items-center justify-center font-bold text-xs text-[#247653] shrink-0">
-              {currentUser.full_name?.charAt(0) || "U"}
+          {/* Auth Session / User Profile Pill */}
+          {isAuthenticated ? (
+            <div className="flex items-center gap-1.5 pl-2 border-l border-[#E3EAE5] shrink-0">
+              <button
+                type="button"
+                onClick={() => setActivePage("auth")}
+                title={`${currentUser.full_name} • ${currentUser.role.replace("_", " ")} (Authenticated Session — Click to switch account)`}
+                className="flex items-center gap-2 cursor-pointer hover:opacity-85 transition-opacity text-left"
+              >
+                <div className="h-8 w-8 rounded-full bg-[#E3F3E9] border border-[#C6E7D2] flex items-center justify-center font-bold text-xs text-[#247653] shrink-0">
+                  {currentUser.full_name?.charAt(0) || "U"}
+                </div>
+                <div className="hidden xl:block text-left">
+                  <p className="text-xs font-bold text-[#1C2922] leading-tight whitespace-nowrap">
+                    {currentUser.full_name}
+                  </p>
+                  <span className="text-[10px] font-semibold text-[#247653] uppercase tracking-wider block whitespace-nowrap">
+                    {currentUser.role.replace("_", " ")} • SIGNED IN
+                  </span>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => void logoutSession()}
+                title="Sign Out"
+                aria-label="Sign Out"
+                className="p-1.5 rounded-lg text-[#718078] hover:text-[#C84040] hover:bg-[#FDF2F2] transition-colors"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
             </div>
-            <div className="hidden xl:block text-left">
-              <p className="text-xs font-bold text-[#1C2922] leading-tight whitespace-nowrap">
-                {currentUser.full_name}
-              </p>
-              <span className="text-[10px] font-semibold text-[#247653] uppercase tracking-wider block whitespace-nowrap">
-                {currentUser.role.replace("_", " ")}
+          ) : (
+            <button
+              type="button"
+              onClick={() => setActivePage("auth")}
+              title="Unauthenticated Sandbox Preview — Click to Sign In with Operator/Admin JWT Credentials"
+              className="flex items-center gap-1.5 pl-2 ml-0.5 border-l border-[#E3EAE5] shrink-0"
+            >
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#247653] hover:bg-[#174D39] text-white text-xs font-bold transition-colors whitespace-nowrap">
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Sign In</span>
               </span>
-            </div>
-          </button>
+            </button>
+          )}
         </div>
       </div>
     </header>

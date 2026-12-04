@@ -26,7 +26,7 @@ from .config import (
     GOVERNANCE_CLASSIFICATIONS,
     RESEARCH_DISCLAIMER,
 )
-from .evaluate import compute_gradcam_overlay
+from .gradcam import compute_gradcam_overlay
 from .transforms import LetterboxPadResize
 
 MAX_UPLOAD_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB safety ceiling
@@ -234,6 +234,12 @@ class VisionDiseaseInferenceService:
 
         try:
             with Image.open(io.BytesIO(image_bytes)) as raw_im:
+                if raw_im.format not in {"JPEG", "PNG", "WEBP"} or raw_im.width * raw_im.height > 12_000_000:
+                    return cls._abstain_response(
+                        filename=filename,
+                        uncertainty_status="UNSUPPORTED_INPUT",
+                        reason="Use a JPEG, PNG or WebP image of at most 12 megapixels.",
+                    )
                 pil_img = ImageOps.exif_transpose(raw_im).convert("RGB")
                 orig_w, orig_h = pil_img.size
         except Exception as exc:

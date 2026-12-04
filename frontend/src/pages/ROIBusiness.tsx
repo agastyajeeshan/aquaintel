@@ -26,15 +26,18 @@ export const ROIBusiness: React.FC = () => {
   const [targetFcr, setTargetFcr] = useState<number>(1.25);
   const [iotCapexPerHa, setIotCapexPerHa] = useState<number>(220000.0);
   const [calculatedModel, setCalculatedModel] = useState<any>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const loadScenarios = async () => {
     try {
       setLoading(true);
+      setErrorMsg(null);
       const res = await api.getROI();
       setData(res);
       setCalculatedModel(res.scenarios[scenario]);
-    } catch (e) {
+    } catch (e: any) {
       console.warn("Failed to load ROI scenarios", e);
+      setErrorMsg(e?.details?.detail || e?.message || "Failed to load ROI models from backend.");
     } finally {
       setLoading(false);
     }
@@ -85,8 +88,10 @@ export const ROIBusiness: React.FC = () => {
         iot_capex_per_ha_inr: iotCapexPerHa,
       });
       setCalculatedModel(res);
-    } catch (e) {
+      setErrorMsg(null);
+    } catch (e: any) {
       console.warn("Recalculation error", e);
+      setErrorMsg(e?.details?.detail || e?.message || "Failed to recalculate ROI scenario.");
     }
   };
 
@@ -157,6 +162,13 @@ export const ROIBusiness: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {errorMsg && (
+        <div className="p-3.5 rounded-xl bg-[#FDF2F2] border border-[#F7C8C8] text-[#A32D2D] text-xs font-semibold flex items-center justify-between gap-2">
+          <span>{errorMsg}</span>
+          <button type="button" onClick={() => void loadScenarios()} className="underline font-bold">Retry</button>
+        </div>
+      )}
 
       {/* Mandatory Disclaimer */}
       <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200/80 text-amber-950 text-xs flex items-start space-x-3 shadow-soft">

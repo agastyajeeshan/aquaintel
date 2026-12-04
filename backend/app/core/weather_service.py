@@ -8,6 +8,7 @@ custom providers, and a high-fidelity aquaculture climate simulator fallback.
 import os
 import time
 import logging
+import threading
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, List, Optional
 import requests
@@ -78,15 +79,18 @@ class WeatherService:
     DEFAULT_LATITUDE = 14.4426
     DEFAULT_LONGITUDE = 79.9865
     CACHE_TTL_SECONDS = 900  # 15 minutes
+    EXTERNAL_FAILURE_COOLDOWN_SECONDS = 60
 
     def __init__(self, latitude: float = DEFAULT_LATITUDE, longitude: float = DEFAULT_LONGITUDE):
         self.latitude = latitude
         self.longitude = longitude
         self.provider_type = os.getenv("WEATHER_PROVIDER", "open_meteo")
+        self._lock = threading.Lock()
         
         # In-memory cache
         self._current_cache: Optional[WeatherData] = None
         self._current_cache_time: float = 0.0
+        self._last_external_failure_time: float = 0.0
         
         self._forecast_cache: Optional[Dict[str, Any]] = None
         self._forecast_cache_time: float = 0.0
@@ -97,39 +101,45 @@ class WeatherService:
 
     def set_scenario_override(self, scenario_name: Optional[str], custom_data: Optional[Dict[str, Any]] = None):
         """Allows injecting synthetic edge-case scenarios (Summer+Rain, Heatwave, API Failure)."""
-        self._active_climate_scenario = scenario_name
-        self._scenario_override_data = custom_data
-        # Invalidate cache
-        self._current_cache = None
-        self._current_cache_time = 0.0
+        with self._lock:
+            self._active_climate_scenario = scenario_name
+            self._scenario_override_data = custom_data
+            # Invalidate cache
+            self._current_cache = None
+            self._current_cache_time = 0.0
+            self._forecast_cache = None
+            self._forecast_cache_time = 0.0
 
     def get_current_weather(self, force_refresh: bool = False) -> WeatherData:
-        now = time.time()
-        
-        # Check active scenario override first
-        if self._active_climate_scenario:
-            return self._build_scenario_weather(self._active_climate_scenario, self._scenario_override_data)
+        with self._lock:
+            now = time.time()
 
-        # Return cached if valid
-        if not force_refresh and self._current_cache and (now - self._current_cache_time < self.CACHE_TTL_SECONDS):
-            self._current_cache.data_freshness_seconds = int(now - self._current_cache_time)
-            return self._current_cache
+            # Check active scenario override first
+            if self._active_climate_scenario:
+                return self._build_scenario_weather(self._active_climate_scenario, self._scenario_override_data)
 
-        # Attempt fetching from configured provider
-        if self.provider_type == "open_meteo":
-            try:
-                weather = self._fetch_open_meteo()
-                self._current_cache = weather
-                self._current_cache_time = now
-                return weather
-            except Exception as e:
-                logger.warning(f"Open-Meteo API error: {str(e)}. Falling back to local empirical model.")
+            # Return cached if valid
+            if not force_refresh and self._current_cache and (now - self._current_cache_time < self.CACHE_TTL_SECONDS):
+                self._current_cache.data_freshness_seconds = int(now - self._current_cache_time)
+                return self._current_cache
 
-        # Fallback to empirical diurnal aquaculture climate simulation
-        weather = self._generate_empirical_weather()
-        self._current_cache = weather
-        self._current_cache_time = now
-        return weather
+            # Attempt fetching from configured provider (respect cooldown after DNS/network failure)
+            within_cooldown = (now - self._last_external_failure_time) < self.EXTERNAL_FAILURE_COOLDOWN_SECONDS
+            if self.provider_type == "open_meteo" and (force_refresh or not within_cooldown):
+                try:
+                    weather = self._fetch_open_meteo()
+                    self._current_cache = weather
+                    self._current_cache_time = now
+                    return weather
+                except Exception as e:
+                    self._last_external_failure_time = now
+                    logger.warning(f"Open-Meteo API error: {str(e)}. Falling back to local empirical model.")
+
+            # Fallback to empirical diurnal aquaculture climate simulation
+            weather = self._generate_empirical_weather()
+            self._current_cache = weather
+            self._current_cache_time = now
+            return weather
 
     def get_weather_forecast(self, horizons_hours: int = 72) -> Dict[str, Any]:
         """Provides hourly weather forecast timeline for 24h, 72h, or 7 days."""
@@ -228,7 +238,7 @@ class WeatherService:
             "timezone": "UTC"
         }
         
-        resp = requests.get(url, params=params, timeout=4.0)
+        resp = requests.get(url, params=params, timeout=2.0)
         resp.raise_for_status()
         data = resp.json()
         

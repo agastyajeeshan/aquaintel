@@ -29,6 +29,15 @@ export type PageId =
   | "auth";
 
 
+export interface AutonomousStatusSummary {
+  operating_mode: string;
+  mode_description?: string;
+  cloud_connected?: boolean;
+  local_edge_failsafe_active?: boolean;
+  last_mode_change_at?: string | null;
+  changed_by_user?: string | null;
+}
+
 interface AppContextType {
   activePage: PageId;
   setActivePage: (page: PageId) => void;
@@ -46,11 +55,15 @@ interface AppContextType {
   dataSource: string;
   gatewayStatus: string;
   apiError: string | null;
+  apiStatusCode: number | null;
   isHardwareConnected: boolean;
+  isAuthenticated: boolean;
   currentUser: User;
-  setCurrentUser: (user: User) => void;
+  setCurrentUser: (user: User, authenticated?: boolean) => void;
+  logoutSession: () => Promise<void>;
   overview: FarmOverview | null;
   ponds: PondSummary[];
+  autonomousStatus: AutonomousStatusSummary | null;
   activeAlertsCount: number;
   isSimulateModalOpen: boolean;
   setIsSimulateModalOpen: (open: boolean) => void;
@@ -60,31 +73,34 @@ interface AppContextType {
   navigateToPondDetail: (pondId: number) => void;
 }
 
-const defaultUser: User = {
-  id: 1,
-  username: "admin",
-  email: "admin@aquaintel.io",
-  full_name: "Dr. K. Srinivas",
-  role: "ADMIN",
-  phone: "+91 98480 11223",
+const demoViewerUser: User = {
+  id: 9999,
+  username: "demo_user",
+  email: "demo@aquaintel.io",
+  full_name: "Demo Sandbox Session",
+  role: "DEMO_VIEWER" as any,
+  phone: "",
 };
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activePage, setActivePage] = useState<PageId>("dashboard");
+  const [activePage, setActivePage] = useState<PageId>(() => ENV.hostedDemo && !localStorage.getItem(ENV.authTokenKey) ? "auth" : "dashboard");
   const [selectedPondId, setSelectedPondId] = useState<number>(1);
   const [isDemoMode, setIsDemoMode] = useState<boolean>(true);
   const [isOffline, setIsOffline] = useState<boolean>(false);
   const [offlineQueueCount, setOfflineQueueCount] = useState<number>(0);
   const [wsStatus, setWsStatus] = useState<WsConnectionStatus>("CONNECTING");
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(new Date());
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
-  const [gatewayStatus, setGatewayStatus] = useState<string>("ONLINE");
-  const [currentUser, setCurrentUser] = useState<User>(defaultUser);
+  const [apiStatusCode, setApiStatusCode] = useState<number | null>(null);
+  const [gatewayStatus, setGatewayStatus] = useState<string>("UNKNOWN");
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [currentUser, setCurrentUserState] = useState<User>(demoViewerUser);
   const [overview, setOverview] = useState<FarmOverview | null>(null);
   const [ponds, setPonds] = useState<PondSummary[]>([]);
-  const [activeAlertsCount, setActiveAlertsCount] = useState<number>(3);
+  const [autonomousStatus, setAutonomousStatus] = useState<AutonomousStatusSummary | null>(null);
+  const [activeAlertsCount, setActiveAlertsCount] = useState<number>(0);
   const [isSimulateModalOpen, setIsSimulateModalOpen] = useState<boolean>(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
 
@@ -92,21 +108,98 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Physical sensors and contactor relays are not physically deployed in this software phase.
   const isHardwareConnected = false;
 
+  const setCurrentUser = (user: User, authenticated?: boolean) => {
+    setCurrentUserState(user);
+    const nextAuth =
+      authenticated !== undefined
+        ? authenticated
+        : Boolean(
+            typeof window !== "undefined" &&
+              window.localStorage?.getItem(ENV.authTokenKey) &&
+              user.role !== ("DEMO_VIEWER" as any)
+          );
+    setIsAuthenticated(nextAuth);
+    setIsDemoMode(ENV.hostedDemo || !nextAuth);
+  };
+
+  const logoutSession = async () => {
+    try {
+      if (typeof window !== "undefined" && window.localStorage?.getItem(ENV.authTokenKey)) {
+        await api.logout();
+      }
+    } catch {
+      // Clear local session regardless of server logout response
+    } finally {
+      if (typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.removeItem(ENV.authTokenKey);
+      }
+      setIsAuthenticated(false);
+      setIsDemoMode(true);
+      setCurrentUserState(demoViewerUser);
+      if (ENV.hostedDemo) setActivePage("auth");
+      await refreshData();
+    }
+  };
+
   const operatingState: OperatingState = (() => {
     if (apiError) return "ERROR";
     if (isOffline) return "OFFLINE";
     if (wsStatus === "CONNECTING" && !overview) return "CONNECTING";
-    if (wsStatus === "FAILED" || wsStatus === "DISCONNECTED") return "CACHED";
+    if (wsStatus === "FAILED" || wsStatus === "DISCONNECTED") return overview ? "CACHED" : "ERROR";
     if (isDemoMode) return "DEMO";
     return "LIVE";
   })();
 
   const dataSource = (() => {
-    if (isDemoMode) return "Deterministic Coastal Aquaculture Simulation Engine";
+    if (apiError) return "Backend Telemetry Unavailable (Awaiting Reconnect)";
+    if (isDemoMode) return "Simulated Demo Backend (Software-Only • Hardware Deferred)";
     if (isOffline) return "Local Gateway Flash Buffer (Offline FIFO Spool)";
-    if (wsStatus === "FAILED" || wsStatus === "DISCONNECTED") return "Local Browser Cache (Historical Readings)";
-    return "AquaIntel Core Backend (Persisted Database Telemetry • Physical Hardware Deferred)";
+    if (wsStatus === "FAILED" || wsStatus === "DISCONNECTED") return "HTTP Polling / Cached Snapshots (WebSocket Reconnecting)";
+    return "AquaIntel Core Backend (Persisted Database • Hardware Deferred)";
   })();
+
+  useEffect(() => {
+    const hydrateAuth = async () => {
+      if (typeof window === "undefined" || !window.localStorage) return;
+      const token = window.localStorage.getItem(ENV.authTokenKey);
+      if (!token) {
+        setIsAuthenticated(false);
+        setIsDemoMode(true);
+        setCurrentUserState(demoViewerUser);
+        return;
+      }
+      try {
+        const me = await api.getCurrentUserProfile();
+        if (me && me.username && me.role !== "DEMO_VIEWER") {
+          setCurrentUserState({
+            id: me.id ?? 1,
+            username: me.username,
+            email: me.email || `${me.username}@aquaintel.io`,
+            full_name: me.full_name || me.username,
+            role: me.role,
+            phone: me.phone,
+            farm_id: me.farm_id,
+            is_platform_admin: Boolean(me.is_platform_admin),
+          } as any);
+          setIsAuthenticated(true);
+          setIsDemoMode(ENV.hostedDemo);
+        } else {
+          window.localStorage.removeItem(ENV.authTokenKey);
+          setIsAuthenticated(false);
+          setIsDemoMode(true);
+          setCurrentUserState(demoViewerUser);
+        }
+      } catch (e: any) {
+        if (e?.status === 401 || e?.status === 403) {
+          window.localStorage.removeItem(ENV.authTokenKey);
+          setIsAuthenticated(false);
+          setIsDemoMode(true);
+          setCurrentUserState(demoViewerUser);
+        }
+      }
+    };
+    void hydrateAuth();
+  }, []);
 
   const refreshData = async () => {
     try {
@@ -115,15 +208,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         api.getPonds(),
       ]);
       setOverview(ovData);
-      setPonds(pData);
+      setPonds(Array.isArray(pData) ? pData : []);
       setLastUpdated(new Date());
       setApiError(null);
+      setApiStatusCode(null);
+      if (ovData?.connectivity?.lora_gateway) {
+        setGatewayStatus(ovData.connectivity.lora_gateway);
+      } else {
+        setGatewayStatus(ovData?.connectivity?.internet || "ONLINE");
+      }
       if (ovData?.active_alerts_count !== undefined) {
         setActiveAlertsCount(ovData.active_alerts_count);
       }
+      try {
+        const autoRes = await api.getAutonomousStatus();
+        if (autoRes && typeof autoRes === "object") {
+          setAutonomousStatus(autoRes);
+        }
+      } catch {
+        // Keep prior known autonomous status if supplementary call temporarily fails
+      }
     } catch (e: any) {
       console.warn("Could not refresh live data from backend:", e);
-      setApiError(e?.message || "Backend service unreachable");
+      const code = typeof e?.status === "number" ? e.status : null;
+      setApiStatusCode(code);
+      if (code === 401) {
+        setApiError("Authentication required (HTTP 401)");
+      } else if (code === 403) {
+        setApiError("Access denied for current farm/session (HTTP 403)");
+      } else if (code === 404) {
+        setApiError("Requested telemetry endpoint not found (HTTP 404)");
+      } else if (code !== null && code >= 500) {
+        setApiError(`Backend or proxy error (HTTP ${code})`);
+      } else {
+        setApiError(e?.message || "Backend service unreachable");
+      }
+      setGatewayStatus("DISCONNECTED");
     }
   };
 
@@ -256,11 +376,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         dataSource,
         gatewayStatus,
         apiError,
+        apiStatusCode,
         isHardwareConnected,
+        isAuthenticated,
         currentUser,
         setCurrentUser,
+        logoutSession,
         overview,
         ponds,
+        autonomousStatus,
         activeAlertsCount,
         isSimulateModalOpen,
         setIsSimulateModalOpen,

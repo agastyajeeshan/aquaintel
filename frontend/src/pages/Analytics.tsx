@@ -29,6 +29,7 @@ export const Analytics: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"farm" | "ai_monitoring">("farm");
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // AI Monitoring State
   const [monitoringSummary, setMonitoringSummary] = useState<any>(null);
@@ -52,10 +53,12 @@ export const Analytics: React.FC = () => {
   const loadAnalytics = async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await api.getAnalytics();
       setData(res);
-    } catch (e) {
+    } catch (e: any) {
       console.warn("Failed to load analytics", e);
+      setLoadError(e?.details?.detail || e?.message || "Failed to load farm analytics from backend.");
     } finally {
       setLoading(false);
     }
@@ -149,6 +152,13 @@ export const Analytics: React.FC = () => {
         </div>
       </div>
 
+      {loadError && activeTab === "farm" && (
+        <div className="p-4 rounded-xl bg-[#FDF2F2] border border-[#F7C8C8] text-[#A32D2D] text-xs font-semibold flex items-center justify-between gap-2">
+          <span>Analytics unavailable: {loadError}</span>
+          <button type="button" onClick={() => void loadAnalytics()} className="underline font-bold">Retry</button>
+        </div>
+      )}
+
       {/* ===================================================================== */}
       {/* TAB 1: FARM OPERATIONS ANALYTICS                                      */}
       {/* ===================================================================== */}
@@ -157,58 +167,75 @@ export const Analytics: React.FC = () => {
           {/* KPI Cards Grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="card-soft p-4">
-              <span className="text-xs text-[#68776F] font-semibold">Total Harvest Yield</span>
-              <div className="text-2xl font-bold text-[#172820] mt-1 tabular-nums">{prod.total_harvest_kg?.toLocaleString() || "42,850"} kg</div>
-              <span className="text-[10px] text-[#247653] font-bold mt-1 inline-block">+8.4% vs Target</span>
+              <span className="text-xs text-[#68776F] font-semibold">Standing Biomass / Est. Harvest</span>
+              <div className="text-2xl font-bold text-[#172820] mt-1 tabular-nums">
+                {prod.total_biomass_kg != null ? `${Number(prod.total_biomass_kg).toLocaleString()} kg` : "--"}
+              </div>
+              <span className="text-[10px] text-[#247653] font-bold mt-1 inline-block">
+                {prod.projected_harvest_kg != null ? `Est. Harvest: ${Number(prod.projected_harvest_kg).toLocaleString()} kg` : "Awaiting data"}
+              </span>
             </div>
             <div className="card-soft p-4">
-              <span className="text-xs text-[#68776F] font-semibold">Farm-Wide FCR</span>
-              <div className="text-2xl font-bold text-[#172820] mt-1 tabular-nums">{feed.fcr_farm_average || "1.24"}</div>
-              <span className="text-[10px] text-[#247653] font-bold mt-1 inline-block">-0.06 Optimal</span>
+              <span className="text-xs text-[#68776F] font-semibold">Farm-Wide Target FCR</span>
+              <div className="text-2xl font-bold text-[#172820] mt-1 tabular-nums">
+                {feed.average_fcr ?? "--"}
+              </div>
+              <span className="text-[10px] text-[#247653] font-bold mt-1 inline-block">
+                {feed.industry_avg_fcr != null ? `vs ${feed.industry_avg_fcr} Industry Avg` : "Unavailable"}
+              </span>
             </div>
             <div className="card-soft p-4">
-              <span className="text-xs text-[#68776F] font-semibold">Survival Rate</span>
-              <div className="text-2xl font-bold text-[#172820] mt-1 tabular-nums">{prod.survival_rate_average || "84.2"}%</div>
-              <span className="text-[10px] text-[#247653] font-bold mt-1 inline-block">+2.1% Industry Par</span>
+              <span className="text-xs text-[#68776F] font-semibold">Avg Survival Rate</span>
+              <div className="text-2xl font-bold text-[#172820] mt-1 tabular-nums">
+                {prod.avg_survival_rate_pct != null ? `${prod.avg_survival_rate_pct}%` : "--"}
+              </div>
+              <span className="text-[10px] text-[#247653] font-bold mt-1 inline-block">
+                {prod.avg_growth_rate_g_week != null ? `Est. Growth ${prod.avg_growth_rate_g_week} g/wk` : "Unavailable"}
+              </span>
             </div>
             <div className="card-soft p-4">
-              <span className="text-xs text-[#68776F] font-semibold">Energy Intensity</span>
-              <div className="text-2xl font-bold text-[#172820] mt-1 tabular-nums">{energy.kwh_per_kg_shrimp || "2.85"} kWh/kg</div>
-              <span className="text-[10px] text-[#247653] font-bold mt-1 inline-block">-14.2% AI Optimization</span>
+              <span className="text-xs text-[#68776F] font-semibold">Monthly Grid + Solar Energy</span>
+              <div className="text-2xl font-bold text-[#172820] mt-1 tabular-nums">
+                {energy.total_kwh_month != null ? `${Number(energy.total_kwh_month).toLocaleString()} kWh` : "--"}
+              </div>
+              <span className="text-[10px] text-[#247653] font-bold mt-1 inline-block">
+                {energy.energy_saved_pct != null ? `-${energy.energy_saved_pct}% AI Optimization` : "Unavailable"}
+              </span>
             </div>
           </div>
 
           {/* Charts Row */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="card-soft p-5">
-              <h3 className="text-base font-bold text-[#172820] mb-4">Production Trend (Biomass vs Feed)</h3>
+              <h3 className="text-base font-bold text-[#172820] mb-4">Weekly Production Trend (Biomass vs Feed kg)</h3>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={prodTrend}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E3EAE5" />
-                    <XAxis dataKey="cycle" tick={{ fill: "#68776F", fontSize: 11 }} />
+                    <XAxis dataKey="day" tick={{ fill: "#68776F", fontSize: 11 }} />
                     <YAxis tick={{ fill: "#68776F", fontSize: 11 }} />
                     <Tooltip contentStyle={{ borderRadius: "8px", border: "1px solid #E3EAE5" }} />
                     <Legend />
-                    <Bar dataKey="biomass_tons" name="Biomass (T)" fill="#247653" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="feed_tons" name="Feed (T)" fill="#81B29A" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="biomass" name="Biomass (kg)" fill="#247653" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="feed_consumed" name="Feed (kg)" fill="#81B29A" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
             <div className="card-soft p-5">
-              <h3 className="text-base font-bold text-[#172820] mb-4">Energy Consumption vs AI Baseline (kWh)</h3>
+              <h3 className="text-base font-bold text-[#172820] mb-4">Energy Consumption Mix (kWh)</h3>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={energyTrend}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E3EAE5" />
-                    <XAxis dataKey="month" tick={{ fill: "#68776F", fontSize: 11 }} />
+                    <XAxis dataKey="day" tick={{ fill: "#68776F", fontSize: 11 }} />
                     <YAxis tick={{ fill: "#68776F", fontSize: 11 }} />
                     <Tooltip contentStyle={{ borderRadius: "8px", border: "1px solid #E3EAE5" }} />
                     <Legend />
-                    <Bar dataKey="actual_kwh" name="Optimized kWh" fill="#3D5A80" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="baseline_kwh" name="Manual Baseline" fill="#E07A5F" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="grid_kwh" name="Grid (kWh)" fill="#3D5A80" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="solar_kwh" name="Solar (kWh)" fill="#247653" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="dg_kwh" name="DG Backup (kWh)" fill="#E07A5F" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -236,8 +263,8 @@ export const Analytics: React.FC = () => {
                 </thead>
                 <tbody className="divide-y divide-[#E3EAE5]">
                   {pondTable.map((p: any) => (
-                    <tr key={p.pond_id} className="hover:bg-[#F3F7F5]">
-                      <td className="py-3.5 px-4 font-bold">{p.pond_name}</td>
+                    <tr key={p.pond_number ?? p.name} className="hover:bg-[#F3F7F5]">
+                      <td className="py-3.5 px-4 font-bold">{p.name || `Pond ${String(p.pond_number).padStart(2, "0")}`}</td>
                       <td className="py-3.5 px-4 tabular-nums">{p.doc} d</td>
                       <td className="py-3.5 px-4 tabular-nums">{p.biomass_kg?.toLocaleString()}</td>
                       <td className="py-3.5 px-4 font-semibold tabular-nums">{p.fcr}</td>

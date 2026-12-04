@@ -85,3 +85,7 @@ ai/artifacts/vision/phase4d5_2/checkpoints/
 ai/artifacts/vision/phase4d5_2/configs/
 ai/artifacts/vision/phase4d5_2/.benchmark.lock
 
+
+# Local production deployment credentials
+.env.production
+infrastructure/mosquitto/passwords

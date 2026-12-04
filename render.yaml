@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: aquaintel-academic-api
+    runtime: docker
+    plan: free
+    dockerContext: .
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /ready
+    autoDeployTrigger: off
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEMO_MODE
+        value: "false"
+      - key: AQUAINTEL_HOSTED_DEMO
+        value: "1"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: AQUAINTEL_HOSTED_DEMO_PASSWORD
+        sync: false
+      - key: AQUAINTEL_FRONTEND_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: aquaintel-academic-db
+          property: connectionString
+
+databases:
+  - name: aquaintel-academic-db
+    plan: free
+    ipAllowList: []

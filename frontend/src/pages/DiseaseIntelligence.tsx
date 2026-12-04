@@ -321,23 +321,39 @@ export const DiseaseIntelligence: React.FC = () => {
               </div>
             </div>
 
-            <label className="btn-primary text-xs flex items-center space-x-2 py-2 px-3.5 cursor-pointer shrink-0">
-              <Upload className="h-4 w-4" />
-              <span>Upload Shrimp Photo</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => {
-                  const f = e.target.files?.[0] || null;
-                  if (f) {
-                    setUploadedFile(f);
-                    setSelectedSampleId("");
-                    runCombinedIntelligence(f, "");
-                  }
-                }}
-                className="hidden"
-              />
-            </label>
+            <div className="flex items-center gap-2 shrink-0">
+              {uploadedFile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fallbackId = cvSamples[0]?.sample_id || "";
+                    setUploadedFile(null);
+                    setSelectedSampleId(fallbackId);
+                    void runCombinedIntelligence(null, fallbackId);
+                  }}
+                  className="btn-secondary text-xs py-2 px-3"
+                >
+                  Clear Photo
+                </button>
+              )}
+              <label className="btn-primary text-xs flex items-center space-x-2 py-2 px-3.5 cursor-pointer">
+                <Upload className="h-4 w-4" />
+                <span>Upload Shrimp Photo</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] || null;
+                    if (f) {
+                      setUploadedFile(f);
+                      setSelectedSampleId("");
+                      void runCombinedIntelligence(f, "");
+                    }
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
           </div>
 
           {/* Specimen Selector & Threshold */}
@@ -912,6 +928,38 @@ export const DiseaseIntelligence: React.FC = () => {
             <span className="badge-soft-info text-xs font-mono font-semibold">
               {simResult?.evaluation_type || "MACHINE_LEARNING_PIPELINE"}
             </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#EEF2EF]">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#68776F]">
+            Quick Environmental Presets:
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { label: "Optimal (DO 6.2 • 29.0°C)", doVal: 6.2, t: 29.0, ph: 8.0, sal: 20, amm: 0.03, mort: 0, feed: "NORMAL" },
+              { label: "Severe Hypoxia (DO 2.8)", doVal: 2.8, t: 30.5, ph: 7.7, sal: 21, amm: 0.08, mort: 14, feed: "REDUCED" },
+              { label: "Ammonia Surge (TAN 0.28)", doVal: 4.8, t: 31.0, ph: 8.5, sal: 18, amm: 0.28, mort: 22, feed: "ABNORMAL" },
+              { label: "WSSV Thermal Stress (24.5°C)", doVal: 3.4, t: 24.5, ph: 7.9, sal: 16, amm: 0.14, mort: 26, feed: "REDUCED" },
+            ].map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => {
+                  setUsePondTelemetry(false);
+                  setSimDO(p.doVal);
+                  setSimTemp(p.t);
+                  setSimPH(p.ph);
+                  setSimSalinity(p.sal);
+                  setSimAmmonia(p.amm);
+                  setSimMortality(p.mort);
+                  setSimFeedResp(p.feed);
+                }}
+                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F6F8F6] hover:bg-[#E3F3E9] border border-[#E3EAE5] text-[#172820] transition-colors"
+              >
+                {p.label}
+              </button>
+            ))}
           </div>
         </div>
 

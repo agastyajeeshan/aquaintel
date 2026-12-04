@@ -390,9 +390,10 @@ export const ClimateAdaptation: React.FC = () => {
       await loadData(selectedPondId);
     } catch (err: any) {
       console.error("Approval error:", err);
+      const detail = err?.details?.detail;
       setErrors((prev) => ({
         ...prev,
-        action: err?.message || "Failed to record operator approval",
+        action: detail || err?.message || "Failed to record operator approval",
       }));
     }
   };

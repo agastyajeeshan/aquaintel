@@ -28,6 +28,7 @@ export const PondDetail: React.FC = () => {
   const { selectedPondId, setActivePage } = useApp();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [timeRange, setTimeRange] = useState<string>("24h");
   const [actuatorMsg, setActuatorMsg] = useState<string>("");
 
@@ -51,10 +52,12 @@ export const PondDetail: React.FC = () => {
   const loadPondData = async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await api.getPondDetail(selectedPondId, timeRange);
       setData(res);
-    } catch (e) {
+    } catch (e: any) {
       console.warn("Failed to load pond details:", e);
+      setLoadError(e?.details?.detail || e?.message || "Failed to load pond details from backend.");
     } finally {
       setLoading(false);
     }
@@ -107,6 +110,15 @@ export const PondDetail: React.FC = () => {
     return (
       <div className="p-12 text-center text-slate-500 font-medium">
         Loading telemetry and timeseries history for Pond {selectedPondId}...
+      </div>
+    );
+  }
+
+  if (loadError && !data) {
+    return (
+      <div className="p-6 rounded-xl bg-[#FDF2F2] border border-[#F7C8C8] text-[#A32D2D] text-xs font-semibold flex items-center justify-between">
+        <span>Unable to load Pond {selectedPondId}: {loadError}</span>
+        <button type="button" onClick={() => void loadPondData()} className="underline font-bold">Retry</button>
       </div>
     );
   }

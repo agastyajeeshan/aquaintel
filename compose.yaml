@@ -1,49 +1,48 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: aquaintel_postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: aquaintel_user
-      POSTGRES_PASSWORD: secure_password
+      POSTGRES_PASSWORD: ${AQUAINTEL_POSTGRES_PASSWORD:?Set a random PostgreSQL password}
       POSTGRES_DB: aquaintel_db
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U aquaintel_user -d aquaintel_db"]
+      test: ["CMD", "pg_isready", "-U", "aquaintel_user", "-d", "aquaintel_db"]
       interval: 5s
       timeout: 5s
       retries: 5
 
   mqtt:
     image: eclipse-mosquitto:2
-    container_name: aquaintel_mqtt
+    profiles: ["iot"]
     restart: unless-stopped
-    ports:
-      - "1883:1883"
     volumes:
       - ./infrastructure/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - type: bind
+        source: ${AQUAINTEL_MQTT_PASSWORD_FILE:-./infrastructure/mosquitto/passwords}
+        target: /mosquitto/config/passwords
+        read_only: true
+        bind:
+          create_host_path: false
       - mqttdata:/mosquitto/data
-      - mqttlog:/mosquitto/log
 
   backend:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: aquaintel_backend
+      context: .
+      dockerfile: backend/Dockerfile
     restart: unless-stopped
     environment:
-      DATABASE_URL: "postgresql://aquaintel_user:secure_password@postgres:5432/aquaintel_db"
-      SECRET_KEY: "aquaintel-production-secure-random-token-change-in-production"
-    ports:
-      - "8000:8000"
+      ENVIRONMENT: production
+      DEMO_MODE: "false"
+      DATABASE_URL: postgresql+psycopg://aquaintel_user:${AQUAINTEL_POSTGRES_PASSWORD:?Set a random PostgreSQL password}@postgres:5432/aquaintel_db
+      SECRET_KEY: ${AQUAINTEL_SECRET_KEY:?Set a random JWT signing key}
     depends_on:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/ready"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -51,15 +50,13 @@ services:
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
-    container_name: aquaintel_frontend
     restart: unless-stopped
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   pgdata:
   mqttdata:
-  mqttlog:

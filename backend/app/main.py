@@ -1,3 +1,4 @@
+import asyncio
 import os
 from datetime import datetime, timezone
 from contextlib import asynccontextmanager
@@ -10,8 +11,10 @@ from sqlalchemy.orm import Session
 from .config import settings
 from . import database as db_module
 from .database import engine, Base, SessionLocal, get_db
-from .models import Pond
+from .models import Pond, Sensor, SensorReading, IoTDevice, FarmGateway
 from .seed_data import seed_database
+from .core.iot_simulator import iot_simulator
+from .core.hosted_demo import HostedDemoGuard, initialize_hosted_demo
 
 # Import routers
 from .api.auth import router as auth_router
@@ -37,20 +40,75 @@ from .api.cloud_edge import router as cloud_edge_router
 from .api.mlops import router as mlops_router
 
 
+def _refresh_demo_timestamps():
+    if not (settings.DEMO_MODE or settings.HOSTED_DEMO) or settings._is_test_env:
+        return
+    if getattr(iot_simulator, "is_offline", False) or getattr(iot_simulator, "gateway_offline", False):
+        return
+    db = SessionLocal()
+    try:
+        now = datetime.now(timezone.utc)
+        injected = getattr(iot_simulator, "injected_events", {}) or {}
+        paused_ponds = {
+            pid for pid, ev in injected.items()
+            if (ev.get("type") if isinstance(ev, dict) else getattr(ev, "type", None))
+            in {"SENSOR_FAILURE", "SENSOR_DISCONNECTION", "STALE_READINGS"}
+        }
+        for dev in db.query(IoTDevice).filter(IoTDevice.is_provisioned == True).all():
+            if dev.pond_id in paused_ponds or dev.status == "OFFLINE":
+                continue
+            dev.last_seen = now
+            dev.last_heartbeat_at = now
+            dev.last_telemetry_at = now
+        for s in db.query(Sensor).all():
+            if s.pond_id in paused_ponds:
+                continue
+            s.last_reading_at = now
+        for gw in db.query(FarmGateway).filter(FarmGateway.status == "ONLINE").all():
+            gw.last_heartbeat_at = now
+        db.commit()
+    finally:
+        db.close()
+
+
+async def _demo_telemetry_heartbeat_loop():
+    """Keeps simulated demo IoT heartbeats/readings fresh in DEMO_MODE unless offline/fault injected."""
+    while True:
+        try:
+            await asyncio.sleep(25)
+            _refresh_demo_timestamps()
+        except asyncio.CancelledError:
+            break
+        except Exception:
+            pass
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Initialize database tables & additive schema migrations
     active_engine = db_module.engine
     Base.metadata.create_all(bind=active_engine)
     db_module.ensure_schema_migrations(active_engine)
-    db = SessionLocal()
-    try:
-        seed_database(db)
-    finally:
-        db.close()
+    if settings.HOSTED_DEMO:
+        initialize_hosted_demo()
+    elif not settings.is_production:
+        with SessionLocal() as db:
+            seed_database(db)
+
+    hb_task = None
+    if (settings.DEMO_MODE or settings.HOSTED_DEMO) and not settings._is_test_env:
+        _refresh_demo_timestamps()
+        hb_task = asyncio.create_task(_demo_telemetry_heartbeat_loop())
+
     try:
         yield
     finally:
+        if hb_task is not None:
+            hb_task.cancel()
+            try:
+                await hb_task
+            except asyncio.CancelledError:
+                pass
         db_module.dispose_engine(active_engine)
 
 app = FastAPI(
@@ -60,11 +118,14 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+if settings.HOSTED_DEMO:
+    app.add_middleware(HostedDemoGuard)
+
 # CORS Middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=settings.FRONTEND_ORIGINS if settings.is_production else ["*"],
+    allow_credentials=not settings.is_production,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -124,7 +185,7 @@ def health(db: Session = Depends(get_db)):
         ponds_count = db.query(Pond).count()
         db_status = "CONNECTED"
     except Exception as e:
-        db_status = f"ERROR: {str(e)}"
+        db_status = "UNAVAILABLE" if settings.is_production else f"ERROR: {str(e)}"
 
     is_healthy = db_status == "CONNECTED"
     return {
@@ -137,7 +198,7 @@ def health(db: Session = Depends(get_db)):
             "ponds_seeded": ponds_count,
         },
         "system": {
-            "demo_mode": settings.DEMO_MODE,
+            "demo_mode": settings.DEMO_MODE or settings.HOSTED_DEMO,
             "farm_total_hectares": settings.FARM_TOTAL_HECTARES,
             "total_ponds": settings.TOTAL_PONDS,
         },
@@ -153,7 +214,7 @@ def ready(db: Session = Depends(get_db)):
         return {"status": "READY", "database": "CONNECTED"}
     except Exception as e:
         from fastapi import HTTPException
-        raise HTTPException(status_code=503, detail=f"Database not ready: {str(e)}")
+        raise HTTPException(status_code=503, detail="Database not ready" if settings.is_production else f"Database not ready: {str(e)}")
 
 @app.get("/version")
 @app.get("/api/version")

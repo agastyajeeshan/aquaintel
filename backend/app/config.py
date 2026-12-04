@@ -2,6 +2,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+from secrets import token_urlsafe
 from dotenv import load_dotenv
 
 # Automatically discover and load .env from current or parent directories
@@ -14,7 +15,7 @@ class Settings:
     PROJECT_NAME: str = "AQUAINTEL - Smart Prawn Farm Automation"
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api"
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "aquaintel-super-secret-key-2026-production")
+    SECRET_KEY: str = os.getenv("SECRET_KEY") or token_urlsafe(48)
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
     
@@ -58,15 +59,40 @@ class Settings:
     DEMO_MODE: bool = os.getenv("DEMO_MODE", "false").lower() in ("true", "1", "yes")
     DEMO_FARM_ID: int = int(os.getenv("DEMO_FARM_ID", "999"))
     OFFLINE_SIMULATION: bool = False
+    HOSTED_DEMO: bool = os.getenv("AQUAINTEL_HOSTED_DEMO") == "1"
+    HOSTED_DEMO_PASSWORD: str = os.getenv("AQUAINTEL_HOSTED_DEMO_PASSWORD", "")
+    FRONTEND_ORIGINS: list[str] = [
+        origin.strip().rstrip("/") for origin in os.getenv("AQUAINTEL_FRONTEND_ORIGINS", "").split(",")
+        if origin.strip()
+    ]
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.strip().lower() == "production"
 
     def __init__(self, **kwargs):
         for k, v in kwargs.items():
             setattr(self, k, v)
-        if getattr(self, "ENVIRONMENT", "").lower() == "production" and getattr(self, "DEMO_MODE", False):
+        if self.is_production and self.DEMO_MODE:
             raise RuntimeError(
                 "CRITICAL SECURITY CONFIGURATION ERROR: DEMO_MODE cannot be enabled in a production environment. "
                 "Deployments must enforce full authentication."
             )
+        if self.is_production:
+            supplied_secret = kwargs.get("SECRET_KEY", os.getenv("SECRET_KEY", ""))
+            if len(supplied_secret.strip()) < 48 or supplied_secret.lower().startswith(("aquaintel-", "change-me")):
+                raise RuntimeError("Production requires an explicitly configured random SECRET_KEY of at least 48 characters.")
+        if self.HOSTED_DEMO:
+            if not self.is_production or not 16 <= len(self.HOSTED_DEMO_PASSWORD.encode()) <= 72:
+                raise RuntimeError("Hosted demo requires production mode and a 16–72 byte faculty password.")
+            for scheme in ("postgres://", "postgresql://"):
+                if self.DATABASE_URL.startswith(scheme):
+                    self.DATABASE_URL = "postgresql+psycopg://" + self.DATABASE_URL.removeprefix(scheme)
+                    break
+            if not self.DATABASE_URL.startswith("postgresql+psycopg://"):
+                raise RuntimeError("Hosted demo requires a separate PostgreSQL database.")
+            if any(not origin.startswith("https://") or "*" in origin for origin in self.FRONTEND_ORIGINS):
+                raise RuntimeError("Hosted demo frontend origins must be explicit HTTPS origins.")
 
 
 settings = Settings()

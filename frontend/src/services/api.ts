@@ -135,6 +135,18 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ username, password }),
     }),
+  register: (payload: { username: string; email: string; password: string; full_name?: string; role?: string }) =>
+    fetchJson("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  requestPasswordReset: (email: string) =>
+    fetchJson("/auth/password-reset/request", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  getCurrentUserProfile: () => fetchJson("/auth/me"),
+  logout: () => fetchJson("/auth/logout", { method: "POST" }),
 
   // Computer Vision & Integrated Disease Classification
   getCVSamples: () => fetchJson("/cv/samples"),
@@ -149,6 +161,15 @@ export const api = {
       headers,
       body: formData || new FormData(),
     });
+    if (!res.ok) {
+      let errDetails = null;
+      try {
+        errDetails = await res.json();
+      } catch {
+        // non-JSON
+      }
+      throw new ApiError(res.status, res.statusText, "/cv/analyze", errDetails);
+    }
     return await res.json();
   },
   getCVDiseaseModelStatus: () => fetchJson("/cv/disease-model-status"),
@@ -229,7 +250,11 @@ export const api = {
     }),
 
   // Reports
-  getDailyReport: () => fetchJson("/reports/daily"),
+  getDailyReport: (reportType: string = "daily", pondId?: number) => {
+    const params = new URLSearchParams({ report_type: reportType });
+    if (pondId !== undefined && pondId !== null) params.set("pond_id", String(pondId));
+    return fetchJson(`/reports/daily?${params.toString()}`);
+  },
   
   // Settings
   getSettings: () => fetchJson("/settings"),

@@ -21,13 +21,17 @@ export const Aeration: React.FC = () => {
     action: "",
   });
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const loadData = async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await api.getAerationStatus();
       setAerationData(res);
-    } catch (e) {
+    } catch (e: any) {
       console.warn("Failed to load aeration status", e);
+      setLoadError(e?.message || "Failed to load aeration fleet telemetry.");
     } finally {
       setLoading(false);
     }
@@ -54,14 +58,7 @@ export const Aeration: React.FC = () => {
     return res;
   };
 
-  const summary = aerationData?.summary || {
-    total_aerators: 40,
-    active_aerators: 12,
-    standby_aerators: 28,
-    total_kwh_today: 395.0,
-    total_cost_inr: 2962.5,
-    hysteresis_window_minutes: 10,
-  };
+  const summary = aerationData?.summary ?? null;
 
   const aerators = aerationData?.aerators || [];
   const recentEvents = aerationData?.recent_events || [];
@@ -97,6 +94,13 @@ export const Aeration: React.FC = () => {
         </div>
       )}
 
+      {loadError && (
+        <div className="p-3.5 rounded-xl bg-[#FDF2F2] border border-[#F7C8C8] text-[#C84040] text-xs font-bold flex items-center justify-between gap-2">
+          <span>{loadError}</span>
+          <button type="button" onClick={() => void loadData()} className="underline font-bold">Retry</button>
+        </div>
+      )}
+
       {/* 1. Aeration KPI Summary */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <div className="soft-card p-4">
@@ -104,9 +108,9 @@ export const Aeration: React.FC = () => {
             Total Aerators
           </span>
           <p className="text-2xl font-black text-[#172820] mt-1 tabular-nums">
-            {summary.total_aerators}
+            {summary?.total_aerators ?? "--"}
           </p>
-          <span className="text-[10px] text-[#68776F]">4 Units / Pond (10 Ponds)</span>
+          <span className="text-[10px] text-[#68776F]">4 Units / Pond (Software Sim)</span>
         </div>
 
         <div className="soft-card p-4 bg-[#EAF6EE]/30 border-[#C6E7D2]/80">
@@ -114,7 +118,7 @@ export const Aeration: React.FC = () => {
             Active Aerators
           </span>
           <p className="text-2xl font-black text-[#21845A] mt-1 tabular-nums">
-            {summary.active_aerators}
+            {summary?.active_aerators ?? "--"}
           </p>
           <span className="text-[10px] text-[#21845A] font-semibold">Generating Circulation</span>
         </div>
@@ -124,7 +128,7 @@ export const Aeration: React.FC = () => {
             Standby Units
           </span>
           <p className="text-2xl font-black text-[#172820] mt-1 tabular-nums">
-            {summary.standby_aerators}
+            {summary?.standby_aerators ?? "--"}
           </p>
           <span className="text-[10px] text-[#68776F]">Energy conservation</span>
         </div>
@@ -134,9 +138,9 @@ export const Aeration: React.FC = () => {
             Power Today
           </span>
           <p className="text-2xl font-black text-[#172820] mt-1 tabular-nums">
-            {summary.total_kwh_today} <span className="text-xs font-normal text-[#68776F]">kWh</span>
+            {summary?.total_kwh_today ?? "--"} <span className="text-xs font-normal text-[#68776F]">kWh</span>
           </p>
-          <span className="text-[10px] text-[#21845A] font-semibold">24% saved vs timer</span>
+          <span className="text-[10px] text-[#21845A] font-semibold">Estimated draw</span>
         </div>
 
         <div className="soft-card p-4">
@@ -144,7 +148,7 @@ export const Aeration: React.FC = () => {
             Energy Cost
           </span>
           <p className="text-2xl font-black text-[#168B91] mt-1 tabular-nums">
-            ₹{summary?.total_cost_inr?.toLocaleString?.() ?? "--"}
+            {summary?.total_cost_inr != null ? `₹${summary.total_cost_inr.toLocaleString()}` : "--"}
           </p>
           <span className="text-[10px] text-[#68776F]">@₹7.50 / Unit Tariff</span>
         </div>
@@ -154,7 +158,7 @@ export const Aeration: React.FC = () => {
             Hysteresis Guard
           </span>
           <p className="text-2xl font-black text-[#172820] mt-1 tabular-nums">
-            10 <span className="text-xs font-normal text-[#68776F]">min</span>
+            {summary?.hysteresis_window_minutes ?? 10} <span className="text-xs font-normal text-[#68776F]">min</span>
           </p>
           <span className="text-[10px] text-[#68776F]">Motor &amp; VFD protection</span>
         </div>

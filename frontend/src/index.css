@@ -105,6 +105,10 @@
   box-shadow: 0 0 0 3px rgba(36, 118, 83, 0.12);
 }
 
+.soft-input--with-icon {
+  padding-inline-start: 2.25rem;
+}
+
 /* Action Buttons */
 .btn-primary {
   display: inline-flex;

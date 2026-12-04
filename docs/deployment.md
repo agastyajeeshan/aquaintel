@@ -36,37 +36,38 @@ npm run dev
 
 ---
 
-## 2. Docker & Containerized Deployment
+## 2. Container staging
 
-AquaIntel includes container configurations for production deployment:
-- **`compose.yaml`**: Multi-container orchestrator connecting PostgreSQL 16, Mosquitto MQTT broker, FastAPI backend, and NGINX/Vite frontend.
+Compose runs a production-configured backend and PostgreSQL behind the frontend NGINX proxy. The frontend listens only on loopback port 3000. PostgreSQL and the backend have no published host ports. Use an empty production database or a reviewed production migration. Keep demo databases and credentials out of production.
 
-### Launch with Docker Compose:
+Create a private deployment environment file on the staging host. These commands create hexadecimal credentials suitable for both Compose interpolation and the PostgreSQL connection URL. Run the file creation once for a new deployment.
+
 ```bash
-docker compose up -d --build
+(umask 077; set -o noclobber
+  {
+    printf 'AQUAINTEL_SECRET_KEY=%s\n' "$(openssl rand -hex 48)"
+    printf 'AQUAINTEL_POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+  } > .env.production
+)
+docker compose --env-file .env.production config --quiet
+docker compose --env-file .env.production up --build -d --wait
+curl -fsS http://127.0.0.1:3000/api/ready
 ```
 
-### Service Endpoints:
-- **Frontend Web UI:** `http://localhost:3000` (or `http://localhost:5173`)
-- **Backend API & Swagger:** `http://localhost:8000/docs`
-- **PostgreSQL Database:** `localhost:5432`
-- **Mosquitto MQTT Broker:** `localhost:1883`
+Provision the first real farm and account from the deployment shell. The command prompts for the password without echoing it and refuses to provision a database that already contains farms or users.
 
----
+```bash
+docker compose --env-file .env.production exec backend python -m app.bootstrap_production \
+  --farm 'Farm name' --location 'Farm location' --area-ha 10 \
+  --username farm-admin --email admin@example.com
+```
 
-## 3. Production PostgreSQL Migration
+At `http://127.0.0.1:3000`, verify login with the provisioned account and the expected application data. Verify an unauthenticated request to `/api/auth/me` receives HTTP 401. Production disables public account creation, the development-only password reset flow and simulated WebSocket telemetry. The frontend uses same-origin API requests. Native mobile clients require the final HTTPS base URL and a separate device smoke test.
 
-To switch from the default SQLite database to PostgreSQL:
-1. In `.env`, set:
-   ```env
-   DATABASE_URL="postgresql://aquaintel_user:secure_password@localhost:5432/aquaintel_db"
-   ```
-2. Apply Alembic migrations:
-   ```bash
-   cd backend
-   alembic upgrade head
-   ```
-3. Seed the 10-pond commercial baseline:
-   ```bash
-   python -c "from app.database import SessionLocal; from app.seed_data import seed_database; db = SessionLocal(); seed_database(db); db.close()"
-   ```
+The optional `iot` Compose profile enables Mosquitto on the container network with anonymous access disabled. Provision a Mosquitto password file readable by the container account and set `AQUAINTEL_MQTT_PASSWORD_FILE` to its host path. Leave this profile off for a web-only deployment. Physical integration requires its own validation.
+
+## 3. Public release
+
+After staging validation, configure a TLS reverse proxy for the deployment hostname to forward to `127.0.0.1:3000` on the same host. Verify the HTTPS sign-in flow, API, backups and recovery on that host. Keep the private environment file and production database backups out of the source tree and submission archives. Provision production users through a trusted operational process.
+
+The local academic demo still uses `./scripts/start_submission_demo.sh` and its isolated SQLite database.

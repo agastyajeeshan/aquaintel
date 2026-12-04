@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { api } from "../services/api";
+import { useApp } from "../context/AppContext";
 import {
   Network,
   Wifi,
@@ -14,15 +15,20 @@ import {
   RotateCcw,
   Radio,
   Clock,
-  HardDrive
+  HardDrive,
+  AlertOctagon,
 } from "lucide-react";
 
 export const EdgeCloudHybrid: React.FC = () => {
+  const { isAuthenticated, currentUser, isHardwareConnected, setActivePage, refreshData } = useApp();
   const [hybridStatus, setHybridStatus] = useState<any>(null);
   const [remoteCommands, setRemoteCommands] = useState<any[]>([]);
   const [syncBatches, setSyncBatches] = useState<any[]>([]);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [evaluating, setEvaluating] = useState<boolean>(false);
+  const feedbackTimerRef = useRef<number | null>(null);
 
   // Command dispatch form
   const [targetPond, setTargetPond] = useState<number>(4);
@@ -30,7 +36,7 @@ export const EdgeCloudHybrid: React.FC = () => {
   const [equipmentType, setEquipmentType] = useState<string>("AERATOR");
   const [selectedAction, setSelectedAction] = useState<string>("START");
   const [operatorRole, setOperatorRole] = useState<string>("ADMIN");
-  const operatorName = "Dr. K. Srinivas (Agritech Director)";
+  const operatorName = currentUser?.full_name || "Operator";
   const [commandTTL, setCommandTTL] = useState<number>(120);
 
   // Modal confirmation
@@ -38,16 +44,26 @@ export const EdgeCloudHybrid: React.FC = () => {
 
   const fetchStatus = async () => {
     try {
-      const [st, cmds, batches] = await Promise.all([
-        api.getCloudHybridStatus().catch(() => null),
-        api.getRemoteCommands(targetPond).catch(() => []),
-        api.getCloudSyncBatches().catch(() => []),
+      const [stRes, cmdsRes, batchesRes] = await Promise.allSettled([
+        api.getCloudHybridStatus(),
+        api.getRemoteCommands(targetPond),
+        api.getCloudSyncBatches(),
       ]);
-      if (st) setHybridStatus(st);
-      if (cmds) setRemoteCommands(cmds);
-      if (batches) setSyncBatches(batches);
-    } catch (e) {
+      if (stRes.status === "fulfilled" && stRes.value) {
+        setHybridStatus(stRes.value);
+        setLoadError(null);
+      } else {
+        setLoadError("Unable to reach Edge-Cloud gateway status endpoint.");
+      }
+      if (cmdsRes.status === "fulfilled" && Array.isArray(cmdsRes.value)) {
+        setRemoteCommands(cmdsRes.value);
+      }
+      if (batchesRes.status === "fulfilled" && Array.isArray(batchesRes.value)) {
+        setSyncBatches(batchesRes.value);
+      }
+    } catch (e: any) {
       console.warn("Failed to fetch edge-cloud status:", e);
+      setLoadError(e?.message || "Failed to fetch edge-cloud status");
     }
   };
 
@@ -57,7 +73,18 @@ export const EdgeCloudHybrid: React.FC = () => {
     return () => clearInterval(interval);
   }, [targetPond]);
 
+  const canDispatchCommands =
+    isAuthenticated && ["ADMIN", "FARM_MANAGER", "OPERATOR"].includes(currentUser?.role || "");
+
   const handleExecuteRemoteCommand = async () => {
+    setActionError(null);
+    if (!canDispatchCommands) {
+      setConfirmModalOpen(false);
+      setActionError(
+        "Authentication required: Sign in with Operator, Farm Manager, or Admin credentials to dispatch remote actuator commands."
+      );
+      return;
+    }
     try {
       setEvaluating(true);
       const res = await api.issueRemoteCommand({
@@ -74,20 +101,23 @@ export const EdgeCloudHybrid: React.FC = () => {
 
       setConfirmModalOpen(false);
       if (res.success) {
-        setActionFeedback(`Command '${selectedAction}' acknowledged and executed on ${targetEquipment}. (ID: ${res.command_id})`);
+        setActionFeedback(`Command '${selectedAction}' acknowledged for ${targetEquipment} (${isHardwareConnected ? "Hardware Relay" : "Simulated Edge Gateway"} • ID: ${res.command_id}).`);
       } else {
         setActionFeedback(`Notice: ${res.message} (Status: ${res.status})`);
       }
-      fetchStatus();
+      await fetchStatus();
+      await refreshData();
       setTimeout(() => setActionFeedback(null), 6000);
     } catch (e: any) {
-      alert(`Command dispatch error: ${e.message}`);
+      setConfirmModalOpen(false);
+      setActionError(`Command dispatch error: ${e?.details?.detail || e.message}`);
     } finally {
       setEvaluating(false);
     }
   };
 
   const handleSimulateNetwork = async (action: string) => {
+    setActionError(null);
     try {
       setEvaluating(true);
       const res = await api.simulateNetworkCondition({
@@ -97,30 +127,37 @@ export const EdgeCloudHybrid: React.FC = () => {
         sensor_type: "do"
       });
       setActionFeedback(`[SIMULATION] ${res.message}`);
-      fetchStatus();
-      setTimeout(() => setActionFeedback(null), 6000);
+      await fetchStatus();
+      await refreshData();
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+      feedbackTimerRef.current = window.setTimeout(() => setActionFeedback(null), 8000);
     } catch (e: any) {
-      alert(`Simulation failed: ${e.message}`);
+      setActionError(`Simulation failed (${action}): ${e?.details?.detail || e.message}`);
     } finally {
       setEvaluating(false);
     }
   };
 
   const handleManualFlushSync = async () => {
+    setActionError(null);
     try {
       setEvaluating(true);
       const res = await api.triggerCloudFlushSync();
-      setActionFeedback(`Buffer sync: ${res.message} (${res.synced_count} records processed in ${res.duration_ms}ms)`);
-      fetchStatus();
+      setActionFeedback(`Buffer sync: ${res.message} (${res.synced_count ?? 0} records processed${res.duration_ms != null ? ` in ${res.duration_ms}ms` : ""})`);
+      await fetchStatus();
+      await refreshData();
       setTimeout(() => setActionFeedback(null), 5000);
     } catch (e: any) {
-      alert(`Sync failed: ${e.message}`);
+      setActionError(`Sync failed: ${e?.details?.detail || e.message}`);
     } finally {
       setEvaluating(false);
     }
   };
 
-  const isConnected = hybridStatus?.is_connected ?? true;
+  const isStatusLoaded = Boolean(hybridStatus) && !loadError;
+  const isConnected = hybridStatus?.is_connected ?? false;
   const bufferCount = hybridStatus?.buffer_count ?? 0;
 
   return (
@@ -137,18 +174,25 @@ export const EdgeCloudHybrid: React.FC = () => {
             </h1>
           </div>
           <p className="text-xs md:text-sm text-[#68776F] mt-1">
-            Physical edge controller autonomy, offline-first local spooling, secure TLS commands with TTL, and remote farmer visibility.
+            Simulated edge controller autonomy, offline-first local spooling, authenticated TLS commands with TTL, and remote visibility ({isHardwareConnected ? "Hardware Connected" : "Software Simulation • Hardware Deferred"}).
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           {/* Farm Connectivity Pill */}
           <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg border text-xs font-bold ${
-            isConnected
+            !isStatusLoaded
+              ? "bg-[#FEF7EC] border-[#F6DFB3] text-[#B7791F]"
+              : isConnected
               ? "bg-[#EBF7F0] border-[#B2D8C6] text-[#174D39]"
               : "bg-[#FFF5F5] border-[#F2C2C2] text-[#A32D2D] animate-pulse"
           }`}>
-            {isConnected ? (
+            {!isStatusLoaded ? (
+              <>
+                <AlertOctagon className="w-3.5 h-3.5 text-[#B7791F]" />
+                <span>Edge Status Unavailable</span>
+              </>
+            ) : isConnected ? (
               <>
                 <Wifi className="w-3.5 h-3.5 text-[#1E6B4C]" />
                 <span>Farm Edge Uplink: ONLINE</span>
@@ -162,7 +206,7 @@ export const EdgeCloudHybrid: React.FC = () => {
           </div>
 
           <button
-            onClick={fetchStatus}
+            onClick={() => void fetchStatus()}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E3EAE5] hover:bg-[#F6F8F6] text-[#172820] text-xs font-semibold rounded-lg transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -170,6 +214,34 @@ export const EdgeCloudHybrid: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div className="bg-[#FDF2F2] border border-[#F7C8C8] text-[#A32D2D] px-4 py-3 rounded-lg text-xs font-semibold flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertOctagon className="w-4 h-4 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+          <button onClick={() => void fetchStatus()} className="underline font-bold">Retry</button>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="bg-[#FDF2F2] border border-[#F7C8C8] text-[#A32D2D] px-4 py-3 rounded-lg text-xs md:text-sm font-medium flex items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-[#C84040] shrink-0" />
+            <span>{actionError}</span>
+          </div>
+          {!canDispatchCommands && (
+            <button
+              type="button"
+              onClick={() => setActivePage("auth")}
+              className="px-3 py-1 rounded-md bg-white border border-[#F7C8C8] text-[#172820] text-xs font-bold shrink-0 hover:bg-[#FFF5F5]"
+            >
+              Sign In
+            </button>
+          )}
+        </div>
+      )}
 
       {actionFeedback && (
         <div className="bg-[#EBF7F0] border border-[#B2D8C6] text-[#174D39] px-4 py-2.5 rounded-lg text-xs md:text-sm font-medium flex items-center gap-2 shadow-xs animate-fade-in">
@@ -223,8 +295,8 @@ export const EdgeCloudHybrid: React.FC = () => {
               </ul>
             </div>
             <div className="mt-4 pt-2 border-t border-[#E3EAE5] text-[11px] text-[#68776F] flex justify-between">
-              <span>Status: <strong className={isConnected ? "text-[#1E6B4C]" : "text-[#A32D2D]"}>{isConnected ? "ONLINE" : "AUTONOMOUS OFFLINE"}</strong></span>
-              <span>Buffer: <strong>{bufferCount} rec</strong></span>
+              <span>Status: <strong className={!isStatusLoaded ? "text-[#B7791F]" : isConnected ? "text-[#1E6B4C]" : "text-[#A32D2D]"}>{!isStatusLoaded ? "UNAVAILABLE" : isConnected ? "ONLINE" : "AUTONOMOUS OFFLINE"}</strong></span>
+              <span>Buffer: <strong>{isStatusLoaded ? `${bufferCount} rec` : "--"}</strong></span>
             </div>
           </div>
 
@@ -289,8 +361,8 @@ export const EdgeCloudHybrid: React.FC = () => {
               </ul>
             </div>
             <div className="mt-4 pt-2 border-t border-[#E3EAE5] text-[11px] text-[#68776F] flex justify-between">
-              <span>Operator: <strong>{operatorRole}</strong></span>
-              <span>Session: <strong>Authenticated</strong></span>
+              <span>Role: <strong>{currentUser?.role || "DEMO_VIEWER"}</strong></span>
+              <span>Session: <strong className={isAuthenticated ? "text-[#1E6B4C]" : "text-[#B7791F]"}>{isAuthenticated ? "Authenticated" : "Demo Sandbox (Read-Only)"}</strong></span>
             </div>
           </div>
         </div>
@@ -300,13 +372,13 @@ export const EdgeCloudHybrid: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white border border-[#E3EAE5] rounded-xl p-4 shadow-[0_2px_8px_rgba(30,60,45,0.03)]">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#68776F] block mb-1">
-            Gateway Hardware
+            Gateway Node {isHardwareConnected ? "" : "(Simulated)"}
           </span>
           <div className="text-sm font-bold text-[#172820]">
-            {hybridStatus?.hardware_model || "Advantech UNO-2271G"}
+            {hybridStatus?.hardware_model || "Unavailable"}
           </div>
           <p className="text-xs text-[#68776F] mt-1">
-            Firmware: <span className="font-mono text-[#174D39] font-bold">{hybridStatus?.firmware_version || "v3.2.0"}</span>
+            Firmware: <span className="font-mono text-[#174D39] font-bold">{hybridStatus?.firmware_version || "--"}</span>
           </p>
         </div>
 
@@ -315,11 +387,11 @@ export const EdgeCloudHybrid: React.FC = () => {
             Network & Uplink
           </span>
           <div className="text-sm font-bold text-[#172820] flex items-center gap-1.5">
-            <span className={`w-2.5 h-2.5 rounded-full ${isConnected ? "bg-[#1E6B4C]" : "bg-[#A32D2D] animate-ping"}`} />
-            {isConnected ? "Cloud Uplink Connected" : "Local Edge Disconnected"}
+            <span className={`w-2.5 h-2.5 rounded-full ${!isStatusLoaded ? "bg-[#B7791F]" : isConnected ? "bg-[#1E6B4C]" : "bg-[#A32D2D] animate-ping"}`} />
+            {!isStatusLoaded ? "Status Unavailable" : isConnected ? "Cloud Uplink Connected" : "Local Edge Disconnected"}
           </div>
           <p className="text-xs text-[#68776F] mt-1">
-            Heartbeat: <span className="font-semibold text-[#172820]">{hybridStatus?.last_heartbeat_seconds_ago ?? 2}s ago</span>
+            Heartbeat: <span className="font-semibold text-[#172820]">{hybridStatus?.last_heartbeat_seconds_ago != null ? `${hybridStatus.last_heartbeat_seconds_ago}s ago` : "--"}</span>
           </p>
         </div>
 
@@ -328,10 +400,10 @@ export const EdgeCloudHybrid: React.FC = () => {
             Edge Storage Spool
           </span>
           <div className="text-sm font-bold text-[#172820]">
-            {hybridStatus?.local_storage_used_mb ?? 42.8} MB Used
+            {hybridStatus?.local_storage_used_mb != null ? `${hybridStatus.local_storage_used_mb} MB Used` : "-- MB"}
           </div>
           <p className="text-xs text-[#68776F] mt-1">
-            Offline Buffer: <span className="font-bold text-[#174D39]">{bufferCount} records pending</span>
+            Offline Buffer: <span className="font-bold text-[#174D39]">{isStatusLoaded ? `${bufferCount} records pending` : "--"}</span>
           </p>
         </div>
 

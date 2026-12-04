@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..database import get_db
 from ..models import User, AuditLog
 from ..schemas import Token, UserLogin, UserRegister, PasswordResetRequest, PasswordResetConfirm
@@ -51,6 +52,8 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
 
 @router.post("/register", response_model=Token)
 def register(user_in: UserRegister, db: Session = Depends(get_db)):
+    if settings.is_production:
+        raise HTTPException(status_code=403, detail="Public registration is disabled.")
     requested_role = (user_in.role or "OPERATOR").upper()
     if requested_role == "ADMIN":
         raise HTTPException(
@@ -134,6 +137,8 @@ def get_me(current_user: User = Depends(get_current_user)):
 
 @router.post("/password-reset/request")
 def request_password_reset(req: PasswordResetRequest, db: Session = Depends(get_db)):
+    if settings.is_production:
+        raise HTTPException(status_code=503, detail="Email password reset is unavailable. Contact your administrator.")
     user = db.query(User).filter(User.email == req.email).first()
     # Always return success to avoid user enumeration
     if not user:
@@ -168,6 +173,8 @@ def request_password_reset(req: PasswordResetRequest, db: Session = Depends(get_
 
 @router.post("/password-reset/confirm")
 def confirm_password_reset(req: PasswordResetConfirm, db: Session = Depends(get_db)):
+    if settings.is_production:
+        raise HTTPException(status_code=503, detail="Email password reset is unavailable. Contact your administrator.")
     email = verify_password_reset_token(req.token)
     if not email:
         raise HTTPException(

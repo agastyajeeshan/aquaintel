@@ -20,6 +20,10 @@ export const Ponds: React.FC = () => {
     return p.status === filter;
   });
 
+  const healthyCount = ponds.filter((p) => p.status === "GREEN").length;
+  const warningCount = ponds.filter((p) => p.status === "YELLOW" || p.status === "ORANGE").length;
+  const criticalCount = ponds.filter((p) => p.status === "RED").length;
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -29,7 +33,7 @@ export const Ponds: React.FC = () => {
             Pond Fleet Management
           </h1>
           <p className="text-xs text-[#68776F] font-medium mt-1">
-            10 Production Ponds • 1.0 Hectare Each • Semi-Intensive <span className="italic">L. vannamei</span> Culture
+            {ponds.length} Production Ponds • 1.0 Hectare Each • Semi-Intensive <span className="italic">L. vannamei</span> Culture
           </p>
         </div>
 
@@ -43,7 +47,7 @@ export const Ponds: React.FC = () => {
                 : "text-[#68776F] hover:text-[#172820]"
             }`}
           >
-            All (10)
+            All ({ponds.length})
           </button>
           <button
             onClick={() => setFilter("GREEN")}
@@ -53,7 +57,7 @@ export const Ponds: React.FC = () => {
                 : "text-[#21845A] hover:bg-[#EAF6EE]"
             }`}
           >
-            Healthy (8)
+            Healthy ({healthyCount})
           </button>
           <button
             onClick={() => setFilter("YELLOW")}
@@ -63,7 +67,7 @@ export const Ponds: React.FC = () => {
                 : "text-[#B7791F] hover:bg-[#FEF7EC]"
             }`}
           >
-            Warning (1)
+            Warning ({warningCount})
           </button>
           <button
             onClick={() => setFilter("RED")}
@@ -73,7 +77,7 @@ export const Ponds: React.FC = () => {
                 : "text-[#C84040] hover:bg-[#FDF2F2]"
             }`}
           >
-            Critical (1)
+            Critical ({criticalCount})
           </button>
         </div>
       </div>

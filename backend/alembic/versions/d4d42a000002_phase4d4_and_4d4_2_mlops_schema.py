@@ -48,7 +48,7 @@ def upgrade() -> None:
         if "is_platform_admin" not in user_cols:
             with op.batch_alter_table("users") as batch_op:
                 batch_op.add_column(
-                    sa.Column("is_platform_admin", sa.Boolean(), nullable=False, server_default=sa.text("0"))
+                    sa.Column("is_platform_admin", sa.Boolean(), nullable=False, server_default=sa.false())
                 )
 
     # 2. Phase 4D.4 tables (create if absent; batch-adopt columns/constraints if pre-created by create_all)
@@ -80,14 +80,14 @@ def upgrade() -> None:
             sa.Column("transformation_config", sa.JSON(), nullable=True),
             sa.Column("sample_count", sa.Integer(), nullable=False, server_default=sa.text("0")),
             sa.Column("provenance_classification", sa.String(length=64), nullable=False),
-            sa.Column("is_synthetic", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+            sa.Column("is_synthetic", sa.Boolean(), nullable=False, server_default=sa.false()),
             sa.Column("source_checksum", sa.String(length=64), nullable=False),
             sa.Column("output_checksum", sa.String(length=64), nullable=False),
             sa.Column("storage_path", sa.String(length=255), nullable=True),
             sa.Column("data_quality_status", sa.String(length=40), nullable=False, server_default="PENDING_VALIDATION"),
             sa.Column("approval_status", sa.String(length=32), nullable=False, server_default="PENDING_REVIEW"),
-            sa.Column("training_eligible", sa.Boolean(), nullable=False, server_default=sa.text("0")),
-            sa.Column("is_immutable", sa.Boolean(), nullable=False, server_default=sa.text("1")),
+            sa.Column("training_eligible", sa.Boolean(), nullable=False, server_default=sa.false()),
+            sa.Column("is_immutable", sa.Boolean(), nullable=False, server_default=sa.true()),
             sa.Column("creator_identity", sa.String(length=100), nullable=False, server_default="system"),
             sa.Column("created_at", sa.DateTime(), nullable=False),
             sa.UniqueConstraint("scope_key", "dataset_id", "version", name="uq_dataset_scope_id_ver"),
@@ -124,7 +124,7 @@ def upgrade() -> None:
             sa.Column("scientific_stress_preserved_count", sa.Integer(), nullable=False, server_default=sa.text("0")),
             sa.Column("provenance_completeness", sa.Float(), nullable=False, server_default=sa.text("0.0")),
             sa.Column("data_leakage_warnings", sa.JSON(), nullable=True),
-            sa.Column("training_eligible", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+            sa.Column("training_eligible", sa.Boolean(), nullable=False, server_default=sa.false()),
             sa.Column("report_payload", sa.JSON(), nullable=True),
             sa.Column("created_at", sa.DateTime(), nullable=False),
         )
@@ -149,8 +149,8 @@ def upgrade() -> None:
             sa.Column("label_source", sa.String(length=64), nullable=False),
             sa.Column("data_quality_status", sa.String(length=40), nullable=False, server_default="SUFFICIENT_DATA"),
             sa.Column("provenance", sa.String(length=64), nullable=False),
-            sa.Column("is_simulated", sa.Boolean(), nullable=False, server_default=sa.text("0")),
-            sa.Column("training_eligible", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+            sa.Column("is_simulated", sa.Boolean(), nullable=False, server_default=sa.false()),
+            sa.Column("training_eligible", sa.Boolean(), nullable=False, server_default=sa.false()),
             sa.Column("revision_number", sa.Integer(), nullable=False, server_default=sa.text("1")),
             sa.Column("revision_history", sa.JSON(), nullable=True),
             sa.Column("created_at", sa.DateTime(), nullable=False),
@@ -225,7 +225,7 @@ def upgrade() -> None:
             sa.Column("error_message", sa.Text(), nullable=True),
             sa.Column("retry_count", sa.Integer(), nullable=False, server_default=sa.text("0")),
             sa.Column("max_retries", sa.Integer(), nullable=False, server_default=sa.text("1")),
-            sa.Column("cancel_requested", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+            sa.Column("cancel_requested", sa.Boolean(), nullable=False, server_default=sa.false()),
             sa.Column("worker_lock_id", sa.String(length=64), nullable=True),
             sa.Column("claimed_at", sa.DateTime(), nullable=True),
             sa.Column("created_at", sa.DateTime(), nullable=False),
@@ -264,7 +264,7 @@ def upgrade() -> None:
             sa.Column("evaluation_window_end", sa.DateTime(), nullable=True),
             sa.Column("sample_count", sa.Integer(), nullable=False, server_default=sa.text("0")),
             sa.Column("provenance", sa.String(length=64), nullable=False),
-            sa.Column("is_synthetic", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+            sa.Column("is_synthetic", sa.Boolean(), nullable=False, server_default=sa.false()),
             sa.Column("metrics", sa.JSON(), nullable=False),
             sa.Column("baseline_comparison", sa.JSON(), nullable=True),
             sa.Column("uncertainty_evaluation", sa.JSON(), nullable=True),
@@ -296,7 +296,7 @@ def upgrade() -> None:
             sa.Column("evaluation_id", sa.String(length=64), sa.ForeignKey("model_evaluations.evaluation_id"), nullable=True),
             sa.Column("dependency_versions", sa.JSON(), nullable=True),
             sa.Column("training_job_id", sa.String(length=64), sa.ForeignKey("training_jobs.job_id"), nullable=True),
-            sa.Column("is_synthetic", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+            sa.Column("is_synthetic", sa.Boolean(), nullable=False, server_default=sa.false()),
             sa.Column("approval_status", sa.String(length=32), nullable=False, server_default="EXPERIMENTAL"),
             sa.Column("created_at", sa.DateTime(), nullable=False),
             sa.UniqueConstraint("scope_key", "model_id", "model_version", name="uq_artifact_scope_model_version"),
@@ -353,8 +353,8 @@ def upgrade() -> None:
             sa.Column("action", sa.String(length=24), nullable=False),
             sa.Column("authorized_by", sa.String(length=100), nullable=False),
             sa.Column("reason", sa.Text(), nullable=False),
-            sa.Column("artifact_checksum_verified", sa.Boolean(), nullable=False, server_default=sa.text("0")),
-            sa.Column("feature_schema_compatible", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+            sa.Column("artifact_checksum_verified", sa.Boolean(), nullable=False, server_default=sa.false()),
+            sa.Column("feature_schema_compatible", sa.Boolean(), nullable=False, server_default=sa.false()),
             sa.Column("status", sa.String(length=24), nullable=False, server_default="COMPLETED"),
             sa.Column("created_at", sa.DateTime(), nullable=False),
         )

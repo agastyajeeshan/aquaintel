@@ -179,15 +179,22 @@ class VisionResearchInferenceLoader:
             )
 
         self.device = torch.device(device)
-        self.model, _ = build_classifier(
-            self.model_config["architecture"],
-            num_classes=int(self.model_config["num_classes"]),
-            pretrained=False,
-        )
+        architecture = self.model_config["architecture"]
+        if architecture == "resnet18":
+            # Bind verified checkpoint tensors directly without allocating a second set.
+            with torch.device("meta"):
+                self.model, _ = build_classifier(
+                    architecture, num_classes=int(self.model_config["num_classes"]), pretrained=False,
+                )
+        else:
+            self.model, _ = build_classifier(
+                architecture, num_classes=int(self.model_config["num_classes"]), pretrained=False,
+            )
         state = safetensors_load_file(str(weights_path), device="cpu")
-        self.model.load_state_dict(state, strict=True)
+        self.model.load_state_dict(state, strict=True, assign=architecture == "resnet18")
         self.model.to(self.device)
         self.model.eval()
+        self.model.requires_grad_(False)
         self.eval_transform = build_eval_transform(target_size=int(self.prep_config["target_size"]))
 
     def predict_image(

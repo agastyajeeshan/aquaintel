@@ -46,7 +46,7 @@ export const CommandSafetyModal: React.FC<CommandSafetyModalProps> = ({
   criticalSafetyHoldReason,
   currentDO,
 }) => {
-  const { isDemoMode, isOffline, currentUser } = useApp();
+  const { isDemoMode, isOffline, currentUser, isHardwareConnected } = useApp();
   const [stage, setStage] = useState<CommandLifecycleStage>("IDLE");
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string>("");
@@ -78,7 +78,11 @@ export const CommandSafetyModal: React.FC<CommandSafetyModalProps> = ({
       // Stage 3: Verification
       setTimeout(() => {
         setStage("VERIFIED");
-        setStatusMessage("Physical telemetry verified. Operating state confirmed.");
+        setStatusMessage(
+          isHardwareConnected
+            ? "Physical telemetry verified. Operating state confirmed."
+            : "Software simulation verified. Actuation logged (physical hardware deferred)."
+        );
       }, 700);
 
       // Auto close after verification
@@ -88,7 +92,7 @@ export const CommandSafetyModal: React.FC<CommandSafetyModalProps> = ({
       }, 2400);
     } catch (e: any) {
       setStage("FAILED");
-      setErrorMessage(e?.message || "Command dispatch failed or timed out.");
+      setErrorMessage(e?.details?.detail || e?.message || "Command dispatch failed or timed out.");
     }
   };
 

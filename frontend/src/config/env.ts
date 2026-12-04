@@ -5,6 +5,7 @@
  */
 
 export const ENV = {
+  hostedDemo: import.meta.env.VITE_HOSTED_DEMO === "1",
   getApiBaseUrl(): string {
     const custom = import.meta.env.VITE_API_BASE_URL;
     if (custom && typeof custom === "string" && custom.trim() !== "") {
@@ -30,6 +31,13 @@ export const ENV = {
       return custom.replace(/\/+$/, "");
     }
 
+    const apiBase = import.meta.env.VITE_API_BASE_URL;
+    if (apiBase) {
+      const websocket = new URL("/ws/telemetry", apiBase);
+      websocket.protocol = websocket.protocol === "https:" ? "wss:" : "ws:";
+      return websocket.toString();
+    }
+
     if (typeof window !== "undefined" && window.location) {
       const { protocol, hostname, port } = window.location;
       const wsProtocol = protocol === "https:" ? "wss:" : "ws:";
@@ -40,8 +48,10 @@ export const ENV = {
     return "ws://localhost:8000/ws/telemetry";
   },
 
-  getExportCsvUrl(): string {
-    return `${this.getApiBaseUrl()}/reports/export-csv`;
+  getExportCsvUrl(reportType: string = "daily", pondId?: number): string {
+    const params = new URLSearchParams({ report_type: reportType });
+    if (pondId !== undefined && pondId !== null) params.set("pond_id", String(pondId));
+    return `${this.getApiBaseUrl()}/reports/export-csv?${params.toString()}`;
   },
 
   timeoutMs: Number(import.meta.env.VITE_API_TIMEOUT_MS) || 15000,

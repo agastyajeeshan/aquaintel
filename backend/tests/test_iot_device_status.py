@@ -374,7 +374,7 @@ def test_heartbeat_cross_farm_authorization():
 
 def test_heartbeat_replay_and_duplicate_handling():
     """Verify heartbeat endpoint rejects replayed/stale timestamps and idempotently acknowledges duplicates."""
-    base_time = datetime.now(timezone.utc) - timedelta(seconds=100)
+    base_time = datetime.now(timezone.utc)
     token = create_access_token({"sub": "admin", "role": "ADMIN", "farm_id": 1})
     headers = {"Authorization": f"Bearer {token}"}
 

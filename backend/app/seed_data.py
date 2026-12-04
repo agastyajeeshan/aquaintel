@@ -16,19 +16,20 @@ def hash_pw(pw: str) -> str:
     salt = bcrypt.gensalt()
     return bcrypt.hashpw(pw.encode('utf-8'), salt).decode('utf-8')
 
-def seed_database(db: Session):
+def seed_database(db: Session, *, hosted_demo: bool = False):
+    save = db.flush if hosted_demo else db.commit
     # Check if already seeded
     if db.query(Farm).first():
         if db.query(FarmGateway).first() is None:
-            seed_edge_gateway(db)
+            seed_edge_gateway(db, hosted_demo=hosted_demo)
         return
 
     print("[SEED] Seeding AquaIntel Database with 10-Hectare Commercial Farm Data...")
 
     # 1. Farm (Created first to satisfy Foreign Key constraints for users and ponds)
     farm = Farm(
-        name="AquaIntel Commercial Delta Estate",
-        location="Nellore Coastal Belt, Andhra Pradesh, India",
+        name="AquaIntel Academic Demo Farm" if hosted_demo else "AquaIntel Commercial Delta Estate",
+        location="Simulated demo site" if hosted_demo else "Nellore Coastal Belt, Andhra Pradesh, India",
         total_area_ha=10.0,
         pond_count=10,
         water_source="Treated Estuarine Brackish Creek + Marine Borewell (Salinity 18-24 ppt)",
@@ -36,18 +37,18 @@ def seed_database(db: Session):
         currency="INR"
     )
     db.add(farm)
-    db.commit()
+    save()
     db.refresh(farm)
 
     # 2. Users (Referencing farm.id)
-    users_data = [
+    users_data = [] if hosted_demo else [
         User(username="admin", email="admin@aquaintel.io", hashed_password=hash_pw("admin123"), full_name="Dr. K. Srinivas (Agritech Director)", role="ADMIN", phone="+91 98480 11223", farm_id=farm.id),
         User(username="manager", email="manager@aquaintel.io", hashed_password=hash_pw("farm123"), full_name="V. Naresh (Farm General Manager)", role="FARM_MANAGER", phone="+91 98480 22334", farm_id=farm.id),
         User(username="operator", email="operator@aquaintel.io", hashed_password=hash_pw("operator123"), full_name="B. Venkat (Shift Field Lead)", role="OPERATOR", phone="+91 98480 33445", farm_id=farm.id),
         User(username="viewer", email="investor@aquaintel.io", hashed_password=hash_pw("viewer123"), full_name="Rajiv Menon (Aquaculture Analyst)", role="VIEWER", phone="+91 98480 44556", farm_id=farm.id)
     ]
     db.add_all(users_data)
-    db.commit()
+    save()
 
     # 3. 10 Ponds
     pond_specs = [
@@ -94,7 +95,7 @@ def seed_database(db: Session):
             grid_y=(p["num"] - 1) // 5
         )
         db.add(pond)
-        db.commit()
+        save()
         db.refresh(pond)
 
         # Sensors for pond
@@ -146,12 +147,12 @@ def seed_database(db: Session):
                 last_reading_at=now
             )
             db.add(sensor)
-            db.commit()
+            save()
             db.refresh(sensor)
 
-            # Historical readings (24 data points over last 24 hours for smooth charts)
+            # Historical readings (24 hourly points + current reading at h=0 for fresh telemetry)
             readings = []
-            for h in range(24, 0, -1):
+            for h in range(24, -1, -1):
                 t_point = now - timedelta(hours=h)
                 hour_of_day = (t_point.hour + t_point.minute / 60.0)
                 
@@ -204,7 +205,7 @@ def seed_database(db: Session):
             is_active=True
         )
         db.add(feeder)
-        db.commit()
+        save()
         db.refresh(feeder)
 
         # Feeding Log
@@ -242,7 +243,7 @@ def seed_database(db: Session):
                 total_kwh_today=round(akw * (4.0 + random.random() * 4.0), 2)
             )
             db.add(aerator)
-            db.commit()
+            save()
             db.refresh(aerator)
 
             # Aeration Event
@@ -282,6 +283,7 @@ def seed_database(db: Session):
             ))
 
         # IoT Device for pond
+        dev_ts = now - timedelta(seconds=random.randint(2, 20))
         db.add(IoTDevice(
             device_id=f"ESP32-P{p['num']:02d}",
             pond_id=pond.id,
@@ -293,7 +295,11 @@ def seed_database(db: Session):
             firmware_version="v2.4.1-rc3",
             ip_address=f"192.168.1.{100 + p['num']}",
             uptime_hours=180.0 + p['num'] * 12.0,
-            last_seen=now - timedelta(seconds=random.randint(2, 25))
+            last_seen=dev_ts,
+            last_heartbeat_at=dev_ts,
+            last_telemetry_at=dev_ts,
+            hardware_health="WARNING" if p["num"] == 9 else "HEALTHY",
+            is_provisioned=True,
         ))
 
     # Gateway Device
@@ -308,7 +314,11 @@ def seed_database(db: Session):
         firmware_version="v3.1.0-gateway",
         ip_address="192.168.1.1",
         uptime_hours=720.0,
-        last_seen=now
+        last_seen=now,
+        last_heartbeat_at=now,
+        last_telemetry_at=now,
+        hardware_health="HEALTHY",
+        is_provisioned=True,
     ))
 
     # Seed Alerts
@@ -459,7 +469,7 @@ def seed_database(db: Session):
         auto_flood_safeguard_enabled=True,
         auto_water_exchange_enabled=False,
         chemical_dosing_blocked=True,
-        changed_by_user="Dr. K. Srinivas (Chief Agritech Director)"
+        changed_by_user="Demo simulator" if hosted_demo else "Dr. K. Srinivas (Chief Agritech Director)"
     )
     db.add(auto_config)
 
@@ -530,11 +540,12 @@ def seed_database(db: Session):
     )
     db.add(sample_notif)
 
-    db.commit()
+    save()
     print("[SUCCESS] Seed complete! 10 ponds, 70 sensors, 40 aerators, 10 feeders, autonomous safety engine initialized.")
-    seed_edge_gateway(db)
+    seed_edge_gateway(db, hosted_demo=hosted_demo)
 
-def seed_edge_gateway(db: Session):
+def seed_edge_gateway(db: Session, *, hosted_demo: bool = False):
+    save = db.flush if hosted_demo else db.commit
     now = datetime.now(timezone.utc)
     # 13. Edge-Cloud Hybrid Industrial Gateway & Remote Commands
     gw = db.query(FarmGateway).filter(FarmGateway.gateway_id == "GW-NELLORE-DELTA-01").first()
@@ -592,7 +603,7 @@ def seed_edge_gateway(db: Session):
             action="START",
             parameters={"reason": "Remote manual supplemental aeration boost", "target_do": 6.5},
             status="EXECUTED_ACK",
-            issued_by_user="Dr. K. Srinivas (Chief Agritech Director)",
+            issued_by_user="Demo simulator" if hosted_demo else "Dr. K. Srinivas (Chief Agritech Director)",
             user_role="ADMIN",
             issued_at=now - timedelta(hours=3),
             expires_at=now - timedelta(hours=3) + timedelta(seconds=120),
@@ -619,6 +630,6 @@ def seed_edge_gateway(db: Session):
         )
         db.add(batch1)
 
-    db.commit()
+    save()
     print("[SUCCESS] Edge gateway & remote command records initialized.")
 

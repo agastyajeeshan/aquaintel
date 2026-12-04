@@ -20,6 +20,8 @@ import {
   Activity,
   Layers,
   Cpu,
+  AlertOctagon,
+  RefreshCw,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -30,10 +32,23 @@ import {
   Tooltip,
 } from "recharts";
 
+const isFiniteNum = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v);
+
+const computeMetricAverage = (
+  pondsList: any[],
+  extractor: (p: any) => number | null | undefined
+): number | null => {
+  const vals = pondsList.map(extractor).filter(isFiniteNum);
+  if (vals.length === 0) return null;
+  return vals.reduce((acc, v) => acc + v, 0) / vals.length;
+};
+
 export const Dashboard: React.FC = () => {
   const {
     overview,
     ponds,
+    autonomousStatus,
     navigateToPondDetail,
     setActivePage,
     isOffline,
@@ -41,6 +56,9 @@ export const Dashboard: React.FC = () => {
     setIsSimulateModalOpen,
     operatingState,
     dataSource,
+    apiError,
+    isHardwareConnected,
+    refreshData,
   } = useApp();
 
   // Supplementary data loaded directly for Sections 2, 4, 5, 7
@@ -59,12 +77,12 @@ export const Dashboard: React.FC = () => {
           api.getAerationStatus(),
         ]);
 
-      if (weatherRes.status === "fulfilled") setWeatherData(weatherRes.value?.weather);
-      if (autoRes.status === "fulfilled") setAutoStatus(autoRes.value);
+      if (weatherRes.status === "fulfilled") setWeatherData(weatherRes.value?.weather ?? null);
+      if (autoRes.status === "fulfilled") setAutoStatus(autoRes.value ?? null);
       if (alertsRes.status === "fulfilled" && Array.isArray(alertsRes.value)) {
         setActiveAlerts(alertsRes.value);
       }
-      if (aerRes.status === "fulfilled") setAerationStatus(aerRes.value);
+      if (aerRes.status === "fulfilled") setAerationStatus(aerRes.value ?? null);
     } catch (e) {
       console.warn("Could not load supplementary dashboard telemetry:", e);
     }
@@ -76,33 +94,59 @@ export const Dashboard: React.FC = () => {
     return () => clearInterval(interval);
   }, [fetchSupplementaryData]);
 
-  // Compute fleet averages for Section 3 (Live Water Quality)
-  const pondCount = ponds.length || 1;
-  const avgDO = (ponds.reduce((acc, p) => acc + (p.water_quality?.do || 0), 0) / pondCount).toFixed(2);
-  const avgTemp = (ponds.reduce((acc, p) => acc + (p.water_quality?.temperature || 0), 0) / pondCount).toFixed(1);
-  const avgPH = (ponds.reduce((acc, p) => acc + (p.water_quality?.ph || 0), 0) / pondCount).toFixed(2);
-  const avgSalinity = (ponds.reduce((acc, p) => acc + (p.water_quality?.salinity || 0), 0) / pondCount).toFixed(1);
-  const avgAmmonia = (ponds.reduce((acc, p) => acc + (p.water_quality?.ammonia || 0), 0) / pondCount).toFixed(3);
-  const avgTurbidity = (ponds.reduce((acc, p) => acc + (p.water_quality?.turbidity || 32), 0) / pondCount).toFixed(0);
+  // Compute fleet averages strictly from numeric observations (never fabricate 0 or 32 defaults)
+  const avgDOVal = computeMetricAverage(ponds, (p) => p?.water_quality?.do);
+  const avgTempVal = computeMetricAverage(ponds, (p) => p?.water_quality?.temperature);
+  const avgPHVal = computeMetricAverage(ponds, (p) => p?.water_quality?.ph);
+  const avgSalinityVal = computeMetricAverage(ponds, (p) => p?.water_quality?.salinity);
+  const avgAmmoniaVal = computeMetricAverage(ponds, (p) => p?.water_quality?.ammonia);
+  const avgTurbidityVal = computeMetricAverage(ponds, (p) => p?.water_quality?.turbidity);
 
-  // Overall farm operational status
-  const criticalCount = overview?.critical_ponds ?? ponds.filter((p) => p.status === "RED").length;
-  const warningCount = overview?.warning_ponds ?? ponds.filter((p) => p.status === "YELLOW" || p.status === "ORANGE").length;
-  const overallFarmStatus =
-    criticalCount > 0
-      ? "CRITICAL ATTENTION REQUIRED"
-      : warningCount > 0
-      ? "ADVISORY MONITORING ACTIVE"
-      : "OPTIMAL COMMODITY HEALTH";
+  const hasTelemetry =
+    ponds.length > 0 &&
+    (avgDOVal !== null || avgTempVal !== null || avgPHVal !== null || avgSalinityVal !== null || avgAmmoniaVal !== null);
 
-  // Predictive mock forecast trend curve for Section 4
-  const forecastSeries = [
-    { time: "Now", do: Number(avgDO), temp: Number(avgTemp) },
-    { time: "+3h", do: Math.max(3.5, Number(avgDO) - 0.4), temp: Number(avgTemp) + 0.8 },
-    { time: "+6h", do: Math.max(3.2, Number(avgDO) - 0.7), temp: Number(avgTemp) + 1.2 },
-    { time: "+12h", do: Math.min(6.5, Number(avgDO) + 0.9), temp: Number(avgTemp) - 1.1 },
-    { time: "+24h", do: Math.min(6.2, Number(avgDO) + 0.5), temp: Number(avgTemp) },
-  ];
+  const avgDO = avgDOVal !== null ? avgDOVal.toFixed(2) : "--";
+  const avgTemp = avgTempVal !== null ? avgTempVal.toFixed(1) : "--";
+  const avgPH = avgPHVal !== null ? avgPHVal.toFixed(2) : "--";
+  const avgSalinity = avgSalinityVal !== null ? avgSalinityVal.toFixed(1) : "--";
+  const avgAmmonia = avgAmmoniaVal !== null ? avgAmmoniaVal.toFixed(3) : "--";
+  const avgTurbidity = avgTurbidityVal !== null ? avgTurbidityVal.toFixed(0) : "--";
+
+  // Overall farm operational status — never report OPTIMAL when telemetry is missing or backend failed
+  const criticalCount = overview?.critical_ponds ?? (hasTelemetry ? ponds.filter((p) => p.status === "RED" || (isFiniteNum(p.water_quality?.do) && p.water_quality.do < 3.8)).length : null);
+  const warningCount = overview?.warning_ponds ?? (hasTelemetry ? ponds.filter((p) => p.status === "YELLOW" || p.status === "ORANGE").length : null);
+  const telemetryUnavailable = Boolean(apiError) || !hasTelemetry;
+
+  const overallFarmStatus = telemetryUnavailable
+    ? "TELEMETRY UNAVAILABLE"
+    : (criticalCount ?? 0) > 0
+    ? "CRITICAL ATTENTION REQUIRED"
+    : (warningCount ?? 0) > 0
+    ? "ADVISORY MONITORING ACTIVE"
+    : "OPTIMAL COMMODITY HEALTH";
+
+  // Short-term DO trajectory projection only when real numeric baseline exists
+  const forecastSeries =
+    hasTelemetry && avgDOVal !== null && avgTempVal !== null
+      ? [
+          { time: "Now", do: Number(avgDOVal.toFixed(2)), temp: Number(avgTempVal.toFixed(1)) },
+          { time: "+3h", do: Number(Math.max(1.5, avgDOVal - 0.35).toFixed(2)), temp: Number((avgTempVal + 0.6).toFixed(1)) },
+          { time: "+6h", do: Number(Math.max(1.2, avgDOVal - 0.6).toFixed(2)), temp: Number((avgTempVal + 1.0).toFixed(1)) },
+          { time: "+12h", do: Number(Math.min(7.5, avgDOVal + 0.7).toFixed(2)), temp: Number((avgTempVal - 0.9).toFixed(1)) },
+          { time: "+24h", do: Number(Math.min(7.2, avgDOVal + 0.4).toFixed(2)), temp: Number(avgTempVal.toFixed(1)) },
+        ]
+      : [];
+
+  const totalPondsDisplay = overview?.total_ponds ?? (ponds.length > 0 ? ponds.length : null);
+  const healthyPondsDisplay = overview?.healthy_ponds ?? (hasTelemetry ? ponds.filter((p) => p.status === "GREEN").length : null);
+  const totalBiomassKg = overview?.total_biomass_kg ?? null;
+  const energyKwh = overview?.energy_consumption_kwh ?? aerationStatus?.summary?.total_kwh_today ?? null;
+  const energyCostInr = overview?.energy_cost_inr ?? aerationStatus?.summary?.total_cost_inr ?? null;
+  const effectiveAuto = autoStatus ?? autonomousStatus;
+  const activeAeratorsCount = aerationStatus?.summary?.active_aerators ?? (overview as any)?.running_aerators ?? null;
+  const totalAeratorsCount = aerationStatus?.summary?.total_aerators ?? (overview as any)?.total_aerators ?? null;
+  const todayFeedKg = overview?.today_feed_kg ?? null;
 
   return (
     <div className="space-y-6 pb-6">
@@ -138,9 +182,11 @@ export const Dashboard: React.FC = () => {
             </span>
             <span
               className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${
-                criticalCount > 0
+                telemetryUnavailable
+                  ? "bg-[#FEF7EC] text-[#B7791F] border border-[#F6DFB3]"
+                  : (criticalCount ?? 0) > 0
                   ? "bg-[#FDF2F2] text-[#C84040] border border-[#F7C8C8]"
-                  : warningCount > 0
+                  : (warningCount ?? 0) > 0
                   ? "bg-[#FEF7EC] text-[#B7791F] border border-[#F6DFB3]"
                   : "bg-[#EAF6EE] text-[#21845A] border border-[#C6E7D2]"
               }`}
@@ -156,7 +202,7 @@ export const Dashboard: React.FC = () => {
               <span className="truncate max-w-[260px]" title={dataSource}>{dataSource}</span>
             </span>
             <span>•</span>
-            <span className="font-semibold text-[#247653]">
+            <span className={`font-semibold ${apiError ? "text-[#C84040]" : "text-[#247653]"}`}>
               State: {operatingState}
             </span>
           </div>
@@ -194,6 +240,33 @@ export const Dashboard: React.FC = () => {
         </div>
       </div>
 
+      {telemetryUnavailable && (
+        <div className="p-4 rounded-2xl bg-[#FDF2F2] border border-[#F7C8C8] text-[#8E2B2B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start space-x-3">
+            <AlertOctagon className="h-5 w-5 text-[#C84040] shrink-0 mt-0.5" />
+            <div className="text-xs space-y-0.5">
+              <p className="font-bold text-sm text-[#172820]">
+                Pond Telemetry Unavailable {apiError ? `(${apiError})` : "(No Active Pond Readings)"}
+              </p>
+              <p className="text-[#68776F]">
+                Live metrics cannot be verified right now. Healthy/zero defaults are suppressed to prevent false safety confidence.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              void refreshData();
+              void fetchSupplementaryData();
+            }}
+            className="px-3.5 py-2 rounded-lg bg-white border border-[#F7C8C8] hover:bg-[#FFF5F5] text-xs font-bold text-[#172820] flex items-center gap-1.5 shrink-0"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-[#C84040]" />
+            <span>Retry Link</span>
+          </button>
+        </div>
+      )}
+
       {/* =========================================================================
           SECTION 1 — FARM OVERVIEW
           ========================================================================= */}
@@ -204,7 +277,7 @@ export const Dashboard: React.FC = () => {
             <span>Section 1 — Farm Overview &amp; Production Metrics</span>
           </h2>
           <span className="text-[11px] text-[#68776F]">
-            Total Estate: <strong className="text-[#172820]">10.0 Hectares</strong> (1.0 Ha/pond)
+            Total Estate: <strong className="text-[#172820]">{overview?.total_area_ha ?? "--"} Hectares</strong>
           </span>
         </div>
 
@@ -218,10 +291,10 @@ export const Dashboard: React.FC = () => {
               <Waves className="h-4 w-4 text-[#68776F]" />
             </div>
             <p className="text-2xl font-black text-[#172820] mt-1.5 tabular-nums">
-              {overview?.total_ponds || ponds.length || 10}
+              {totalPondsDisplay ?? "--"}
             </p>
             <span className="text-[11px] text-[#68776F] font-medium block mt-0.5">
-              10 Ponds Online
+              {totalPondsDisplay !== null ? `${ponds.length} Loaded in View` : "Telemetry Unavailable"}
             </span>
           </div>
 
@@ -234,10 +307,10 @@ export const Dashboard: React.FC = () => {
               <span className="h-2.5 w-2.5 rounded-full bg-[#21845A]" />
             </div>
             <p className="text-2xl font-black text-[#21845A] mt-1.5 tabular-nums">
-              {overview?.healthy_ponds ?? ponds.filter((p) => p.status === "GREEN").length}
+              {healthyPondsDisplay ?? "--"}
             </p>
             <span className="text-[11px] text-[#21845A] font-semibold block mt-0.5">
-              DO &gt; 5.0 • Safe TAN
+              {hasTelemetry ? "DO > 5.0 • Safe TAN" : "Awaiting Readings"}
             </span>
           </div>
 
@@ -250,7 +323,7 @@ export const Dashboard: React.FC = () => {
               <span className="h-2.5 w-2.5 rounded-full bg-[#B7791F]" />
             </div>
             <p className="text-2xl font-black text-[#B7791F] mt-1.5 tabular-nums">
-              {warningCount}
+              {warningCount ?? "--"}
             </p>
             <span className="text-[11px] text-[#B7791F] font-semibold block mt-0.5">
               Thermal / DO drift
@@ -266,10 +339,10 @@ export const Dashboard: React.FC = () => {
               <span className="h-2.5 w-2.5 rounded-full bg-[#C84040] animate-pulse" />
             </div>
             <p className="text-2xl font-black text-[#C84040] mt-1.5 tabular-nums">
-              {criticalCount}
+              {criticalCount ?? "--"}
             </p>
             <span className="text-[11px] text-[#C84040] font-semibold block mt-0.5">
-              Aeration boost active
+              {(criticalCount ?? 0) > 0 ? "Aeration safeguard priority" : hasTelemetry ? "No active hypoxia alerts" : "Unavailable"}
             </span>
           </div>
 
@@ -282,11 +355,13 @@ export const Dashboard: React.FC = () => {
               <TrendingUp className="h-4 w-4 text-[#168B91]" />
             </div>
             <p className="text-2xl font-black text-[#172820] mt-1.5 tabular-nums">
-              {(overview?.total_biomass_kg || 12450).toLocaleString()}{" "}
+              {totalBiomassKg !== null ? totalBiomassKg.toLocaleString() : "--"}{" "}
               <span className="text-xs font-normal text-[#68776F]">kg</span>
             </p>
             <span className="text-[11px] text-[#68776F] font-medium block mt-0.5">
-              Avg 1,245 kg / Ha
+              {totalBiomassKg !== null && overview?.total_area_ha
+                ? `Avg ${Math.round(totalBiomassKg / overview.total_area_ha).toLocaleString()} kg / Ha`
+                : "Unavailable"}
             </span>
           </div>
 
@@ -299,11 +374,11 @@ export const Dashboard: React.FC = () => {
               <Zap className="h-4 w-4 text-[#B7791F]" />
             </div>
             <p className="text-2xl font-black text-[#172820] mt-1.5 tabular-nums">
-              {overview?.energy_consumption_kwh || 395}{" "}
+              {energyKwh !== null ? energyKwh : "--"}{" "}
               <span className="text-xs font-normal text-[#68776F]">kWh</span>
             </p>
             <span className="text-[11px] text-[#168B91] font-bold block mt-0.5">
-              ₹{(overview?.energy_cost_inr || 2962).toLocaleString()} (@₹7.5/u)
+              {energyCostInr !== null ? `₹${Number(energyCostInr).toLocaleString()} (@₹7.5/u)` : "Cost unavailable"}
             </span>
           </div>
         </div>
@@ -348,7 +423,7 @@ export const Dashboard: React.FC = () => {
                         {alert.severity} • POND {alert.pond_id}
                       </span>
                       <span className="text-[11px] text-[#68776F] font-mono">
-                        {alert.created_at ? new Date(alert.created_at).toLocaleTimeString() : "Recent"}
+                        {alert.created_at || "Recent"}
                       </span>
                     </div>
                     <p className="text-xs font-bold text-[#172820] mt-2">
@@ -417,12 +492,14 @@ export const Dashboard: React.FC = () => {
             <span className="text-[10px] font-bold text-[#68776F] uppercase tracking-wider block">
               Dissolved O₂
             </span>
-            <p className="text-xl font-black text-[#247653] mt-1 tabular-nums">
+            <p className={`text-xl font-black mt-1 tabular-nums ${avgDOVal === null ? "text-[#68776F]" : avgDOVal < 3.8 ? "text-[#C84040]" : avgDOVal < 4.8 ? "text-[#B7791F]" : "text-[#247653]"}`}>
               {avgDO} <span className="text-xs font-medium text-[#68776F]">mg/L</span>
             </p>
             <div className="flex items-center justify-between text-[10px] text-[#68776F] mt-1 pt-1 border-t border-[#EEF2EF]">
               <span>Safe: &gt; 4.8</span>
-              <span className="text-[#21845A] font-bold">Optimal</span>
+              <span className={`font-bold ${avgDOVal === null ? "text-[#68776F]" : avgDOVal < 3.8 ? "text-[#C84040]" : avgDOVal < 4.8 ? "text-[#B7791F]" : "text-[#21845A]"}`}>
+                {avgDOVal === null ? "Unavailable" : avgDOVal < 3.8 ? "Critical" : avgDOVal < 4.8 ? "Warning" : "Optimal"}
+              </span>
             </div>
           </div>
 
@@ -431,12 +508,14 @@ export const Dashboard: React.FC = () => {
             <span className="text-[10px] font-bold text-[#68776F] uppercase tracking-wider block">
               Temperature
             </span>
-            <p className="text-xl font-black text-[#172820] mt-1 tabular-nums">
+            <p className={`text-xl font-black mt-1 tabular-nums ${avgTempVal === null ? "text-[#68776F]" : "text-[#172820]"}`}>
               {avgTemp} <span className="text-xs font-medium text-[#68776F]">°C</span>
             </p>
             <div className="flex items-center justify-between text-[10px] text-[#68776F] mt-1 pt-1 border-t border-[#EEF2EF]">
               <span>Safe: 26–32°C</span>
-              <span className="text-[#21845A] font-bold">Normal</span>
+              <span className={`font-bold ${avgTempVal === null ? "text-[#68776F]" : avgTempVal > 32.5 || avgTempVal < 25.5 ? "text-[#B7791F]" : "text-[#21845A]"}`}>
+                {avgTempVal === null ? "Unavailable" : avgTempVal > 32.5 || avgTempVal < 25.5 ? "Drift" : "Normal"}
+              </span>
             </div>
           </div>
 
@@ -445,12 +524,14 @@ export const Dashboard: React.FC = () => {
             <span className="text-[10px] font-bold text-[#68776F] uppercase tracking-wider block">
               pH Equilibrium
             </span>
-            <p className="text-xl font-black text-[#7C3AED] mt-1 tabular-nums">
+            <p className={`text-xl font-black mt-1 tabular-nums ${avgPHVal === null ? "text-[#68776F]" : "text-[#7C3AED]"}`}>
               {avgPH}
             </p>
             <div className="flex items-center justify-between text-[10px] text-[#68776F] mt-1 pt-1 border-t border-[#EEF2EF]">
               <span>Safe: 7.5–8.5</span>
-              <span className="text-[#21845A] font-bold">Stable</span>
+              <span className={`font-bold ${avgPHVal === null ? "text-[#68776F]" : avgPHVal < 7.5 || avgPHVal > 8.5 ? "text-[#B7791F]" : "text-[#21845A]"}`}>
+                {avgPHVal === null ? "Unavailable" : avgPHVal < 7.5 || avgPHVal > 8.5 ? "Drift" : "Stable"}
+              </span>
             </div>
           </div>
 
@@ -459,12 +540,14 @@ export const Dashboard: React.FC = () => {
             <span className="text-[10px] font-bold text-[#68776F] uppercase tracking-wider block">
               Salinity
             </span>
-            <p className="text-xl font-black text-[#168B91] mt-1 tabular-nums">
+            <p className={`text-xl font-black mt-1 tabular-nums ${avgSalinityVal === null ? "text-[#68776F]" : "text-[#168B91]"}`}>
               {avgSalinity} <span className="text-xs font-medium text-[#68776F]">ppt</span>
             </p>
             <div className="flex items-center justify-between text-[10px] text-[#68776F] mt-1 pt-1 border-t border-[#EEF2EF]">
               <span>Safe: 12–25 ppt</span>
-              <span className="text-[#21845A] font-bold">Coastal</span>
+              <span className={`font-bold ${avgSalinityVal === null ? "text-[#68776F]" : avgSalinityVal < 12 || avgSalinityVal > 25 ? "text-[#B7791F]" : "text-[#21845A]"}`}>
+                {avgSalinityVal === null ? "Unavailable" : avgSalinityVal < 12 || avgSalinityVal > 25 ? "Out of Range" : "Coastal"}
+              </span>
             </div>
           </div>
 
@@ -473,12 +556,14 @@ export const Dashboard: React.FC = () => {
             <span className="text-[10px] font-bold text-[#68776F] uppercase tracking-wider block">
               TAN / Ammonia
             </span>
-            <p className="text-xl font-black text-[#172820] mt-1 tabular-nums">
+            <p className={`text-xl font-black mt-1 tabular-nums ${avgAmmoniaVal === null ? "text-[#68776F]" : avgAmmoniaVal > 0.10 ? "text-[#C84040]" : "text-[#172820]"}`}>
               {avgAmmonia} <span className="text-xs font-medium text-[#68776F]">mg/L</span>
             </p>
             <div className="flex items-center justify-between text-[10px] text-[#68776F] mt-1 pt-1 border-t border-[#EEF2EF]">
               <span>Limit: &lt; 0.10</span>
-              <span className="text-[#21845A] font-bold">Safe</span>
+              <span className={`font-bold ${avgAmmoniaVal === null ? "text-[#68776F]" : avgAmmoniaVal > 0.10 ? "text-[#C84040]" : "text-[#21845A]"}`}>
+                {avgAmmoniaVal === null ? "Unavailable" : avgAmmoniaVal > 0.10 ? "Elevated" : "Safe"}
+              </span>
             </div>
           </div>
 
@@ -487,12 +572,14 @@ export const Dashboard: React.FC = () => {
             <span className="text-[10px] font-bold text-[#68776F] uppercase tracking-wider block">
               Turbidity / Secchi
             </span>
-            <p className="text-xl font-black text-[#172820] mt-1 tabular-nums">
+            <p className={`text-xl font-black mt-1 tabular-nums ${avgTurbidityVal === null ? "text-[#68776F]" : "text-[#172820]"}`}>
               {avgTurbidity} <span className="text-xs font-medium text-[#68776F]">cm</span>
             </p>
             <div className="flex items-center justify-between text-[10px] text-[#68776F] mt-1 pt-1 border-t border-[#EEF2EF]">
               <span>Safe: 28–38 cm</span>
-              <span className="text-[#21845A] font-bold">Optimal Plankton</span>
+              <span className={`font-bold ${avgTurbidityVal === null ? "text-[#68776F]" : "text-[#21845A]"}`}>
+                {avgTurbidityVal === null ? "Unavailable" : "Measured"}
+              </span>
             </div>
           </div>
         </div>
@@ -527,28 +614,37 @@ export const Dashboard: React.FC = () => {
 
           {/* Mini Forecast Chart */}
           <div className="h-40 w-full pt-1">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={forecastSeries} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="doColor" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#247653" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#247653" stopOpacity={0.0} />
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="time" tick={{ fontSize: 10, fill: "#68776F" }} stroke="#E3EAE5" />
-                <YAxis domain={[2, 8]} tick={{ fontSize: 10, fill: "#247653" }} stroke="#E3EAE5" />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#FFFFFF",
-                    borderRadius: "12px",
-                    border: "1px solid #E3EAE5",
-                    fontSize: "11px",
-                    boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
-                  }}
-                />
-                <Area type="monotone" dataKey="do" stroke="#247653" strokeWidth={2} fillOpacity={1} fill="url(#doColor)" name="Forecast DO (mg/L)" />
-              </AreaChart>
-            </ResponsiveContainer>
+            {forecastSeries.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={forecastSeries} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="doColor" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#247653" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="#247653" stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
+                  <XAxis dataKey="time" tick={{ fontSize: 10, fill: "#68776F" }} stroke="#E3EAE5" />
+                  <YAxis domain={[0, 8]} tick={{ fontSize: 10, fill: "#247653" }} stroke="#E3EAE5" />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "#FFFFFF",
+                      borderRadius: "12px",
+                      border: "1px solid #E3EAE5",
+                      fontSize: "11px",
+                      boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
+                    }}
+                  />
+                  <Area type="monotone" dataKey="do" stroke="#247653" strokeWidth={2} fillOpacity={1} fill="url(#doColor)" name="Projected DO (mg/L)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full rounded-xl bg-[#F6F8F6] border border-[#E3EAE5] flex flex-col items-center justify-center text-center p-4">
+                <p className="text-xs font-bold text-[#172820]">Forecast Trajectory Unavailable</p>
+                <p className="text-[11px] text-[#68776F] mt-1">
+                  Awaiting verified dissolved oxygen &amp; temperature telemetry.
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-xs pt-1">
@@ -556,23 +652,29 @@ export const Dashboard: React.FC = () => {
               <span className="text-[10px] font-bold text-[#68776F] uppercase block">
                 Oxygen Depletion Risk
               </span>
-              <p className="text-sm font-bold text-[#21845A] mt-0.5">
-                LOW RISK (Dawn Window Safe)
+              <p className={`text-sm font-bold mt-0.5 ${avgDOVal === null ? "text-[#68776F]" : avgDOVal < 4.2 ? "text-[#C84040]" : avgDOVal < 5.0 ? "text-[#B7791F]" : "text-[#21845A]"}`}>
+                {avgDOVal === null
+                  ? "UNAVAILABLE"
+                  : avgDOVal < 4.2
+                  ? "HIGH RISK (Hypoxia Watch)"
+                  : avgDOVal < 5.0
+                  ? "MODERATE RISK"
+                  : "LOW RISK (Dawn Window Safe)"}
               </p>
               <span className="text-[10px] text-[#68776F] block mt-0.5">
-                Uncertainty envelope: ±0.35 mg/L
+                {avgDOVal !== null ? "Uncertainty envelope: ±0.35 mg/L" : "Telemetry pending"}
               </span>
             </div>
 
             <div className="p-2.5 rounded-xl bg-[#F6F8F6] border border-[#E3EAE5]">
               <span className="text-[10px] font-bold text-[#68776F] uppercase block">
-                Thermal Impact
+                Thermal Profile
               </span>
               <p className="text-sm font-bold text-[#172820] mt-0.5">
-                Peak 31.4°C at 14:00 IST
+                {avgTempVal !== null ? `Fleet Avg ${avgTempVal.toFixed(1)}°C` : "UNAVAILABLE"}
               </p>
               <span className="text-[10px] text-[#68776F] block mt-0.5">
-                Bottom circulation active
+                {avgTempVal !== null ? "Open Climate Console for 7d horizon" : "Telemetry pending"}
               </span>
             </div>
           </div>
@@ -586,7 +688,7 @@ export const Dashboard: React.FC = () => {
             <div className="flex items-center space-x-2">
               <Cpu className="h-4.5 w-4.5 text-[#247653]" />
               <h3 className="text-sm font-bold text-[#172820]">
-                Section 5 — Automation &amp; Edge Hardware Status
+                Section 5 — Automation &amp; Control Simulation Status
               </h3>
             </div>
             <button
@@ -606,10 +708,12 @@ export const Dashboard: React.FC = () => {
                 <span className="h-2 w-2 rounded-full bg-[#21845A] animate-pulse" />
               </div>
               <p className="text-base font-black text-[#174D39] mt-1">
-                {autoStatus?.operating_mode || "FULLY_AUTONOMOUS"}
+                {effectiveAuto?.operating_mode || "UNAVAILABLE"}
               </p>
               <span className="text-[10px] text-[#174D39]/80 block mt-0.5">
-                Local edge interlocks armed
+                {effectiveAuto?.operating_mode
+                  ? "Synced with Autonomous Engine"
+                  : "Awaiting /autonomous/status"}
               </span>
             </div>
 
@@ -617,11 +721,13 @@ export const Dashboard: React.FC = () => {
               <span className="text-[10px] font-bold text-[#68776F] uppercase block">
                 Emergency Aeration Failsafe
               </span>
-              <p className="text-base font-black text-[#21845A] mt-1">
-                EDGE HARDWARE ARMED
+              <p className={`text-base font-black mt-1 ${isHardwareConnected ? "text-[#21845A]" : "text-[#174D39]"}`}>
+                {isHardwareConnected ? "EDGE HARDWARE ARMED" : "SIMULATED INTERLOCKS ACTIVE"}
               </p>
               <span className="text-[10px] text-[#68776F] block mt-0.5">
-                Starts if DO &lt; 3.0 mg/L offline
+                {isHardwareConnected
+                  ? "Starts if DO < 3.0 mg/L offline"
+                  : "Software-only logic (Hardware deferred)"}
               </span>
             </div>
           </div>
@@ -634,7 +740,9 @@ export const Dashboard: React.FC = () => {
                 <span className="font-semibold text-[#172820]">Automated Aeration Fleet:</span>
               </div>
               <span className="font-bold text-[#247653] tabular-nums">
-                {aerationStatus?.active_aerators_count || 32} / {aerationStatus?.total_aerators_count || 40} Units Active
+                {activeAeratorsCount !== null && totalAeratorsCount !== null
+                  ? `${activeAeratorsCount} / ${totalAeratorsCount} Units Active`
+                  : "-- / -- Unavailable"}
               </span>
             </div>
 
@@ -644,7 +752,9 @@ export const Dashboard: React.FC = () => {
                 <span className="font-semibold text-[#172820]">Smart Feeders Dispensed:</span>
               </div>
               <span className="font-bold text-[#172820] tabular-nums">
-                {overview?.today_feed_kg || 384} kg today (Safe DO Lockouts Active)
+                {todayFeedKg !== null
+                  ? `${todayFeedKg} kg today (Safe DO Lockouts Active)`
+                  : "-- kg (Unavailable)"}
               </span>
             </div>
           </div>
@@ -659,7 +769,7 @@ export const Dashboard: React.FC = () => {
           <div>
             <h2 id="section-pond-fleet" className="text-xs font-bold uppercase tracking-wider text-[#68776F] flex items-center gap-1.5">
               <Waves className="h-3.5 w-3.5 text-[#247653]" />
-              <span>Section 6 — Pond Fleet Real-Time Cards (10 Ponds)</span>
+              <span>Section 6 — Pond Fleet Real-Time Cards ({ponds.length} Ponds)</span>
             </h2>
             <p className="text-xs text-[#68776F] mt-0.5">
               Select any pond to view historical timeseries charts, aerators, and feed dispensers.
@@ -674,6 +784,11 @@ export const Dashboard: React.FC = () => {
           </button>
         </div>
 
+        {ponds.length === 0 ? (
+          <div className="soft-card p-6 text-center text-xs text-[#68776F]">
+            No pond telemetry records available in current view.
+          </div>
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
           {ponds.map((p) => {
             const isRed = p.status === "RED";
@@ -766,13 +881,13 @@ export const Dashboard: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <span>Aerators:</span>
                     <span className="font-semibold text-[#172820] tabular-nums">
-                      {p.aerator_summary?.active_count ?? 3}/{p.aerator_summary?.total_count ?? 4} ON
+                      {p.aerator_summary?.active_count ?? "--"}/{p.aerator_summary?.total_count ?? "--"} ON
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Feed Today:</span>
                     <span className="font-semibold text-[#172820] tabular-nums">
-                      {p.feeding_summary?.dispensed_today_kg ?? 38.4} kg
+                      {p.feeding_summary?.dispensed_today_kg ?? "--"} kg
                     </span>
                   </div>
                 </div>
@@ -780,6 +895,7 @@ export const Dashboard: React.FC = () => {
             );
           })}
         </div>
+        )}
       </section>
 
       {/* =========================================================================
@@ -804,10 +920,14 @@ export const Dashboard: React.FC = () => {
               </span>
               <p className="text-base font-extrabold text-[#172820] mt-1 flex items-center gap-1.5">
                 <Sun className="h-4 w-4 text-[#B7791F]" />
-                <span>{weatherData?.weather_description || "Clear / Mild Overcast"}</span>
+                <span>{weatherData?.weather_description || "Unavailable"}</span>
               </p>
               <span className="text-[10px] text-[#68776F] block mt-0.5">
-                Open-Meteo Service
+                {weatherData
+                  ? weatherData.is_simulated
+                    ? "Simulated Empirical Model"
+                    : weatherData.provider_name || "Live Weather Service"
+                  : "Weather service unreachable"}
               </span>
             </div>
 
@@ -816,10 +936,10 @@ export const Dashboard: React.FC = () => {
                 Air Temp
               </span>
               <p className="text-base font-black text-[#172820] mt-1 tabular-nums">
-                {weatherData?.air_temperature_c ?? 25.5} °C
+                {weatherData?.air_temperature_c ?? "--"} °C
               </p>
               <span className="text-[10px] text-[#68776F] block mt-0.5">
-                Solar Rad: {weatherData?.solar_radiation_wm2 ?? 91.7} W/m²
+                Solar Rad: {weatherData?.solar_radiation_wm2 ?? "--"} W/m²
               </span>
             </div>
 
@@ -828,7 +948,7 @@ export const Dashboard: React.FC = () => {
                 Relative Humidity
               </span>
               <p className="text-base font-black text-[#168B91] mt-1 tabular-nums">
-                {weatherData?.relative_humidity_pct ?? 82}%
+                {weatherData?.relative_humidity_pct ?? "--"}%
               </p>
               <span className="text-[10px] text-[#68776F] block mt-0.5">
                 Coastal humidity
@@ -840,10 +960,10 @@ export const Dashboard: React.FC = () => {
                 Rainfall Today
               </span>
               <p className="text-base font-black text-[#172820] mt-1 tabular-nums">
-                {weatherData?.rainfall_mm ?? 0.0} mm
+                {weatherData?.rainfall_mm ?? "--"} mm
               </p>
               <span className="text-[10px] text-[#68776F] block mt-0.5">
-                Prob: {weatherData?.rainfall_probability_pct ?? 15}%
+                Prob: {weatherData?.rainfall_probability_pct ?? "--"}%
               </span>
             </div>
 
@@ -852,10 +972,10 @@ export const Dashboard: React.FC = () => {
                 Wind Speed &amp; Dir
               </span>
               <p className="text-base font-black text-[#172820] mt-1 tabular-nums">
-                {weatherData?.wind_speed_kmh ?? 13.4} km/h
+                {weatherData?.wind_speed_kmh ?? "--"} km/h
               </p>
               <span className="text-[10px] text-[#68776F] block mt-0.5">
-                SW ({weatherData?.wind_direction_deg ?? 206}°)
+                Dir: {weatherData?.wind_direction_deg ?? "--"}°
               </span>
             </div>
 
@@ -864,10 +984,10 @@ export const Dashboard: React.FC = () => {
                 Pressure
               </span>
               <p className="text-base font-black text-[#172820] mt-1 tabular-nums">
-                {weatherData?.atmospheric_pressure_hpa ?? 1010.2} hPa
+                {weatherData?.atmospheric_pressure_hpa ?? "--"} hPa
               </p>
               <span className="text-[10px] text-[#21845A] font-bold block mt-0.5">
-                Stable Barometer
+                {weatherData?.atmospheric_pressure_hpa != null ? "Measured" : "Unavailable"}
               </span>
             </div>
           </div>

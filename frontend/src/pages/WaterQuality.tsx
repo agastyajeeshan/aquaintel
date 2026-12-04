@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 export const WaterQuality: React.FC = () => {
-  const { ponds, navigateToPondDetail, operatingState, dataSource } = useApp();
+  const { ponds, navigateToPondDetail, operatingState, dataSource, apiError, refreshData } = useApp();
   const [selectedParam, setSelectedParam] = useState<string>("all");
 
   const thresholds = [
@@ -47,6 +47,13 @@ export const WaterQuality: React.FC = () => {
           <span>Export Telemetry CSV</span>
         </a>
       </div>
+
+      {apiError && (
+        <div className="p-4 rounded-xl bg-[#FDF2F2] border border-[#F7C8C8] text-[#A32D2D] text-xs font-semibold flex items-center justify-between gap-2">
+          <span>Water quality telemetry unavailable: {apiError}</span>
+          <button type="button" onClick={() => void refreshData()} className="underline font-bold">Retry</button>
+        </div>
+      )}
 
       {/* 10-Pond Telemetry Comparison Table */}
       <div className="soft-card overflow-hidden">
@@ -88,7 +95,13 @@ export const WaterQuality: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EEF2EF] text-[#172820] font-medium">
-              {ponds.map((p) => {
+              {ponds.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-8 text-center text-xs text-[#68776F]">
+                    {apiError ? "Backend telemetry connection unavailable." : "No pond telemetry records loaded."}
+                  </td>
+                </tr>
+              ) : ponds.map((p) => {
                 const wq = p?.water_quality;
                 const doVal = wq?.do;
                 const ammVal = wq?.ammonia;

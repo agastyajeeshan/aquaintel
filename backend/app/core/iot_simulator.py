@@ -52,14 +52,16 @@ class IoTSimulator:
         self.frozen_readings: Dict[int, Dict[str, Any]] = {}
 
         # 10 individual 1-hectare ponds baselines
+        # Pond 08 intentionally models the seeded critical hypoxia/ammonia stress pond (RED),
+        # and Pond 04 models mild warning stress (YELLOW), matching seed_data.py alerts & lockout rules.
         self.pond_baselines = {
             i: {
-                "base_temp": 28.5 + (self.random_gen.random() - 0.5) * 0.8,
-                "base_do": 6.2 + (self.random_gen.random() - 0.5) * 0.6,
-                "base_ph": 8.0 + (self.random_gen.random() - 0.5) * 0.2,
+                "base_temp": 29.8 if i == 8 else (29.2 if i == 4 else 28.5 + (self.random_gen.random() - 0.5) * 0.8),
+                "base_do": 3.2 if i == 8 else (4.9 if i == 4 else 6.2 + (self.random_gen.random() - 0.5) * 0.6),
+                "base_ph": 7.65 if i == 8 else (8.0 + (self.random_gen.random() - 0.5) * 0.2),
                 "base_salinity": 20.0 + (self.random_gen.random() - 0.5) * 1.5,
-                "base_ammonia": 0.025 + (self.random_gen.random() - 0.5) * 0.01,
-                "base_turbidity": 33.0 + (self.random_gen.random() - 0.5) * 3.0,
+                "base_ammonia": 0.14 if i == 8 else (0.055 if i == 4 else 0.025 + (self.random_gen.random() - 0.5) * 0.01),
+                "base_turbidity": 38.0 if i == 8 else (33.0 + (self.random_gen.random() - 0.5) * 3.0),
                 "base_water_level": 1.25,
             }
             for i in range(1, 11)
@@ -134,7 +136,7 @@ class IoTSimulator:
 
         jitter = (self.random_gen.random() - 0.5) * 0.08
 
-        do_val = round(max(3.5, base["base_do"] + do_diurnal + jitter), 2)
+        do_val = round(max(3.1, base["base_do"] + do_diurnal + jitter), 2)
         temp_val = round(base["base_temp"] + temp_diurnal + jitter * 2, 1)
         ph_val = round(base["base_ph"] + ph_diurnal + jitter * 0.5, 2)
         salinity_val = round(base["base_salinity"] + jitter * 0.5, 1)

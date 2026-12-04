@@ -86,6 +86,9 @@ def toggle_offline(
 
 @router.websocket("/ws/telemetry")
 async def websocket_telemetry_endpoint(websocket: WebSocket):
+    if app_settings.is_production and not app_settings.HOSTED_DEMO:
+        await websocket.close(code=1008)
+        return
     await manager.connect(websocket)
     try:
         while True:

@@ -16,17 +16,20 @@ export const Alerts: React.FC = () => {
   const [severityFilter, setSeverityFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [actionMsg, setActionMsg] = useState<string>("");
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadAlerts = async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await api.getAlerts(
         statusFilter === "ALL" ? undefined : statusFilter,
         severityFilter === "ALL" ? undefined : severityFilter
       );
-      setAlerts(res);
-    } catch (e) {
+      setAlerts(Array.isArray(res) ? res : []);
+    } catch (e: any) {
       console.warn("Failed to load alerts", e);
+      setLoadError(e?.details?.detail || e?.message || "Failed to load alerts from backend.");
     } finally {
       setLoading(false);
     }
@@ -113,6 +116,13 @@ export const Alerts: React.FC = () => {
           </select>
         </div>
       </div>
+
+      {loadError && (
+        <div className="p-3.5 rounded-xl bg-[#FDF2F2] border border-[#F7C8C8] text-[#A32D2D] text-xs font-semibold flex items-center justify-between gap-2">
+          <span>Alerts feed unavailable: {loadError}</span>
+          <button type="button" onClick={() => void loadAlerts()} className="underline font-bold">Retry</button>
+        </div>
+      )}
 
       {actionMsg && (
         <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs font-semibold flex items-center space-x-2 shadow-soft">

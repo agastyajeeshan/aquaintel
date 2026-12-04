@@ -19,14 +19,18 @@ export const IoTDevices: React.FC = () => {
   const [newDevType, setNewDevType] = useState<string>("ESP32_Pond_Master");
   const [newPondId, setNewPondId] = useState<number>(1);
   const [msg, setMsg] = useState<string>("");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   const loadDevices = async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await api.getDevices();
       setDeviceData(res);
-    } catch (e) {
+    } catch (e: any) {
       console.warn("Failed to load devices", e);
+      setLoadError(e?.details?.detail || e?.message || "Failed to load IoT devices from backend.");
     } finally {
       setLoading(false);
     }
@@ -39,32 +43,34 @@ export const IoTDevices: React.FC = () => {
   const handleAddDevice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newDevId) return;
+    setModalError(null);
     try {
       await api.addDevice(newDevId, newDevType, newPondId);
-      setMsg(`Device ${newDevId} registered successfully on LoRa network.`);
+      setMsg(`Device ${newDevId} registered successfully on simulated LoRa network.`);
       setShowAddModal(false);
       setNewDevId("");
-      loadDevices();
+      await loadDevices();
       setTimeout(() => setMsg(""), 4000);
     } catch (err: any) {
-      setMsg("Error adding device: " + err.message);
+      setModalError(err?.details?.detail || err?.message || "Failed to provision node.");
     }
   };
 
+  const hasLoaded = Boolean(deviceData) && !loadError;
   const summary = deviceData?.summary || {
-    total_registered_devices: 0,
-    total_devices: 0,
-    provisioned_devices: 0,
-    unprovisioned_devices: 0,
-    online_devices: 0,
-    stale_devices: 0,
-    offline_devices: 0,
-    fault_devices: 0,
-    unknown_devices: 0,
-    fresh_telemetry_count: 0,
-    gateway_status: "ONLINE",
+    total_registered_devices: null,
+    total_devices: null,
+    provisioned_devices: null,
+    unprovisioned_devices: null,
+    online_devices: null,
+    stale_devices: null,
+    offline_devices: null,
+    fault_devices: null,
+    unknown_devices: null,
+    fresh_telemetry_count: null,
+    gateway_status: loadError ? "UNAVAILABLE" : "LOADING",
     lora_channel: "865.2 MHz (IN865 Band)",
-    average_rssi_dbm: 0,
+    average_rssi_dbm: null,
   };
 
   const devices = deviceData?.devices || [];
@@ -83,18 +89,28 @@ export const IoTDevices: React.FC = () => {
             </h1>
           </div>
           <p className="text-sm text-[#68776F] mt-1">
-            {summary.total_registered_devices ?? summary.total_devices} Registered Nodes ({summary.provisioned_devices ?? summary.total_devices} Provisioned) • 865 MHz IN865 ISM Sub-GHz Band • IP67 Industrial Microcontrollers
+            {summary.total_registered_devices ?? summary.total_devices ?? "--"} Registered Nodes ({summary.provisioned_devices ?? summary.total_devices ?? "--"} Provisioned) • 865 MHz IN865 ISM Sub-GHz Band • Simulated Telemetry Registry
           </p>
         </div>
 
         <button
-          onClick={() => setShowAddModal(true)}
+          onClick={() => {
+            setModalError(null);
+            setShowAddModal(true);
+          }}
           className="btn-primary text-xs flex items-center space-x-2 py-2 px-3.5"
         >
           <Plus className="h-4 w-4" />
           <span>Provision New Node</span>
         </button>
       </div>
+
+      {loadError && (
+        <div className="p-3.5 rounded-xl bg-[#FDF2F2] border border-[#F7C8C8] text-[#A32D2D] text-xs font-semibold flex items-center justify-between gap-2">
+          <span>IoT Devices telemetry unavailable: {loadError}</span>
+          <button type="button" onClick={() => void loadDevices()} className="underline font-bold">Retry</button>
+        </div>
+      )}
 
       {/* Software-Only Informational Banner */}
       {isDemoMode ? (
@@ -154,16 +170,24 @@ export const IoTDevices: React.FC = () => {
           <div className="p-3 rounded-xl bg-[#EFF4F0] border border-[#247653]/30">
             <span className="font-bold text-[#172820] block">4. Central Gateway</span>
             <span className="text-[11px] text-[#247653]">SX1302 Concentrator</span>
-            <span className="mt-2 inline-block px-2 py-0.5 rounded-md bg-[#247653] text-white text-[10px] font-semibold">
-              ONLINE
+            <span className={`mt-2 inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+              !hasLoaded
+                ? "bg-[#FDF2F2] text-[#C84040]"
+                : summary.gateway_status === "ONLINE"
+                ? "bg-[#247653] text-white"
+                : "bg-[#FEF7EC] text-[#B7791F]"
+            }`}>
+              {hasLoaded ? summary.gateway_status : (loading ? "CHECKING" : "UNAVAILABLE")}
             </span>
           </div>
 
           <div className="p-3 rounded-xl bg-[#F6F8F6] border border-[#E3EAE5]">
             <span className="font-bold text-[#172820] block">5. AquaIntel Cloud</span>
-            <span className="text-[11px] text-[#68776F]">FastAPI + Postgres</span>
-            <span className="mt-2 inline-block px-2 py-0.5 rounded-md bg-[#E3F3E9] text-[#247653] text-[10px] font-semibold">
-              Live WebSockets
+            <span className="text-[11px] text-[#68776F]">FastAPI + Database</span>
+            <span className={`mt-2 inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+              hasLoaded ? "bg-[#E3F3E9] text-[#247653]" : "bg-[#FDF2F2] text-[#C84040]"
+            }`}>
+              {hasLoaded ? "Backend Linked" : "Backend Unavailable"}
             </span>
           </div>
         </div>
@@ -176,10 +200,10 @@ export const IoTDevices: React.FC = () => {
             Provisioned Nodes
           </span>
           <p className="text-2xl font-bold text-[#172820] tabular-nums mt-1">
-            {summary.provisioned_devices ?? summary.total_devices}
+            {summary.provisioned_devices ?? summary.total_devices ?? "--"}
           </p>
           <span className="text-[10px] text-[#68776F]">
-            {summary.total_registered_devices ?? summary.total_devices} Registered ({summary.unprovisioned_devices ?? 0} Unprovisioned)
+            {summary.total_registered_devices ?? summary.total_devices ?? "--"} Registered ({summary.unprovisioned_devices ?? "--"} Unprovisioned)
           </span>
         </div>
 
@@ -188,12 +212,12 @@ export const IoTDevices: React.FC = () => {
             Network Health
           </span>
           <p className="text-2xl font-bold text-[#21845A] tabular-nums mt-1">
-            {summary.online_devices} / {summary.total_registered_devices ?? summary.total_devices}
+            {summary.online_devices ?? "--"} / {summary.total_registered_devices ?? summary.total_devices ?? "--"}
           </p>
           <span className="text-[10px] text-[#21845A] font-semibold">
-            {(summary.total_registered_devices ?? summary.total_devices) > 0
+            {(summary.total_registered_devices ?? summary.total_devices ?? 0) > 0 && summary.online_devices != null
               ? Math.round((summary.online_devices / (summary.total_registered_devices ?? summary.total_devices)) * 100)
-              : 0}% Online ({summary.stale_devices ?? 0} Stale, {summary.offline_devices ?? 0} Offline)
+              : "--"}% Online ({summary.stale_devices ?? "--"} Stale, {summary.offline_devices ?? "--"} Offline)
           </span>
         </div>
 
@@ -201,7 +225,7 @@ export const IoTDevices: React.FC = () => {
           <span className="text-[11px] font-bold text-[#68776F] uppercase tracking-wider block">
             LoRa Concentrator
           </span>
-          <p className="text-2xl font-bold text-[#168B91] mt-1">
+          <p className={`text-2xl font-bold mt-1 ${!hasLoaded ? "text-[#C84040]" : summary.gateway_status === "ONLINE" ? "text-[#168B91]" : "text-[#B7791F]"}`}>
             {summary.gateway_status}
           </p>
           <span className="text-[10px] text-[#68776F] font-mono">{summary.lora_channel}</span>
@@ -212,9 +236,11 @@ export const IoTDevices: React.FC = () => {
             Average Field RSSI
           </span>
           <p className="text-2xl font-bold text-[#172820] tabular-nums mt-1">
-            {summary.average_rssi_dbm} <span className="text-xs font-normal text-[#68776F]">dBm</span>
+            {summary.average_rssi_dbm ?? "--"} <span className="text-xs font-normal text-[#68776F]">dBm</span>
           </p>
-          <span className="text-[10px] text-[#21845A] font-semibold">Signal Quality: EXCELLENT</span>
+          <span className="text-[10px] text-[#21845A] font-semibold">
+            {summary.average_rssi_dbm != null ? "Measured Signal Quality" : "Unavailable"}
+          </span>
         </div>
       </div>
 
@@ -342,6 +368,11 @@ export const IoTDevices: React.FC = () => {
             </div>
 
             <form onSubmit={handleAddDevice} className="space-y-3.5 text-xs">
+              {modalError && (
+                <div className="p-2.5 rounded-lg bg-[#FDF2F2] border border-[#F7C8C8] text-[#A32D2D] text-[11px] font-semibold">
+                  {modalError}
+                </div>
+              )}
               <div>
                 <label className="block font-bold text-[#172820] mb-1">
                   Device Hardware ID
