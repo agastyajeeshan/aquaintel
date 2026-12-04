@@ -8,6 +8,7 @@ custom providers, and a high-fidelity aquaculture climate simulator fallback.
 import os
 import time
 import logging
+import math
 import threading
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, List, Optional
@@ -78,13 +79,14 @@ class WeatherService:
 
     DEFAULT_LATITUDE = 14.4426
     DEFAULT_LONGITUDE = 79.9865
-    CACHE_TTL_SECONDS = 900  # 15 minutes
+    CACHE_TTL_SECONDS = 900  # Forecast cache
+    CURRENT_CACHE_TTL_SECONDS = 300
     EXTERNAL_FAILURE_COOLDOWN_SECONDS = 60
 
     def __init__(self, latitude: float = DEFAULT_LATITUDE, longitude: float = DEFAULT_LONGITUDE):
         self.latitude = latitude
         self.longitude = longitude
-        self.provider_type = os.getenv("WEATHER_PROVIDER", "open_meteo")
+        self.provider_type = os.getenv("WEATHER_PROVIDER", "open_meteo").strip().lower()
         self._lock = threading.Lock()
         
         # In-memory cache
@@ -119,8 +121,14 @@ class WeatherService:
                 return self._build_scenario_weather(self._active_climate_scenario, self._scenario_override_data)
 
             # Return cached if valid
-            if not force_refresh and self._current_cache and (now - self._current_cache_time < self.CACHE_TTL_SECONDS):
-                self._current_cache.data_freshness_seconds = int(now - self._current_cache_time)
+            cache_ttl = (
+                self.EXTERNAL_FAILURE_COOLDOWN_SECONDS
+                if self._current_cache and self._current_cache.is_simulated and self.provider_type == "open_meteo"
+                else self.CURRENT_CACHE_TTL_SECONDS
+            )
+            if not force_refresh and self._current_cache and (now - self._current_cache_time < cache_ttl):
+                observed = datetime.fromisoformat(self._current_cache.timestamp_utc)
+                self._current_cache.data_freshness_seconds = max(0, int(now - observed.timestamp()))
                 return self._current_cache
 
             # Attempt fetching from configured provider (respect cooldown after DNS/network failure)
@@ -230,46 +238,47 @@ class WeatherService:
 
     def _fetch_open_meteo(self) -> WeatherData:
         """Fetches live meteorological telemetry from Open-Meteo free API."""
-        url = "https://api.open-meteo.com/v1/forecast"
-        params = {
-            "latitude": self.latitude,
-            "longitude": self.longitude,
-            "current": "temperature_2m,relative_humidity_2m,precipitation,rain,weather_code,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m",
-            "timezone": "UTC"
-        }
-        
-        resp = requests.get(url, params=params, timeout=2.0)
-        resp.raise_for_status()
-        data = resp.json()
-        
-        current = data.get("current", {})
-        code = current.get("weather_code", 0)
-        desc = self._decode_wmo_code(code)
-        
-        # Compute solar radiation estimate based on time of day and cloud cover
-        utc_now = datetime.now(timezone.utc)
-        ist_hour = (utc_now.hour + 5 + (1 if utc_now.minute >= 30 else 0)) % 24
-        cloud = current.get("cloud_cover", 20.0)
-        
-        solar_factor = max(0.0, -1.0 * (ist_hour - 6) * (ist_hour - 18) / 36.0) if 6 <= ist_hour <= 18 else 0.0
-        solar_rad = round(solar_factor * 900.0 * (1.0 - (cloud / 150.0)), 1)
-        
+        fields = (
+            "temperature_2m", "relative_humidity_2m", "precipitation", "weather_code",
+            "cloud_cover", "surface_pressure", "wind_speed_10m", "wind_direction_10m",
+            "shortwave_radiation", "precipitation_probability",
+        )
+        response = requests.get(
+            "https://api.open-meteo.com/v1/forecast",
+            params={
+                "latitude": self.latitude,
+                "longitude": self.longitude,
+                "current": ",".join(fields),
+                "timezone": "GMT",
+                "forecast_days": 1,
+            },
+            timeout=(4, 6),
+        )
+        response.raise_for_status()
+        current = response.json()["current"]
+        for field in fields:
+            if type(current.get(field)) not in (int, float) or not math.isfinite(current[field]):
+                raise ValueError(f"Open-Meteo returned invalid {field}")
+        observed = datetime.fromisoformat(current["time"])
+        if observed.tzinfo is None:
+            observed = observed.replace(tzinfo=timezone.utc)
+
         return WeatherData(
-            air_temperature_c=current.get("temperature_2m", 30.5),
-            relative_humidity_pct=current.get("relative_humidity_2m", 72.0),
-            rainfall_mm=current.get("rain", 0.0) or current.get("precipitation", 0.0),
-            rainfall_probability_pct=90.0 if current.get("rain", 0.0) > 0 else 15.0,
-            wind_speed_kmh=current.get("wind_speed_10m", 12.0),
-            wind_direction_deg=current.get("wind_direction_10m", 135.0),
-            cloud_cover_pct=cloud,
-            solar_radiation_wm2=max(0.0, solar_rad),
-            atmospheric_pressure_hpa=current.get("surface_pressure", 1008.0),
-            weather_code=code,
-            weather_description=desc,
-            timestamp_utc=current.get("time", utc_now.isoformat()),
-            provider_name="Open-Meteo Meteorological Service",
+            air_temperature_c=current["temperature_2m"],
+            relative_humidity_pct=current["relative_humidity_2m"],
+            rainfall_mm=current["precipitation"],
+            rainfall_probability_pct=current["precipitation_probability"],
+            wind_speed_kmh=current["wind_speed_10m"],
+            wind_direction_deg=current["wind_direction_10m"],
+            cloud_cover_pct=current["cloud_cover"],
+            solar_radiation_wm2=current["shortwave_radiation"],
+            atmospheric_pressure_hpa=current["surface_pressure"],
+            weather_code=current["weather_code"],
+            weather_description=self._decode_wmo_code(current["weather_code"]),
+            timestamp_utc=observed.isoformat(),
+            provider_name="Open-Meteo",
             is_simulated=False,
-            data_freshness_seconds=0
+            data_freshness_seconds=max(0, int((datetime.now(timezone.utc) - observed).total_seconds())),
         )
 
     def _generate_empirical_weather(self) -> WeatherData:

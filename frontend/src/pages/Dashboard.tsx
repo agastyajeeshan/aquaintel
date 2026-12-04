@@ -63,21 +63,47 @@ export const Dashboard: React.FC = () => {
 
   // Supplementary data loaded directly for Sections 2, 4, 5, 7
   const [weatherData, setWeatherData] = useState<any>(null);
+  const [weatherLoadFailed, setWeatherLoadFailed] = useState(false);
+  const [weatherRefreshing, setWeatherRefreshing] = useState(false);
+
+  const refreshWeather = useCallback(async () => {
+    setWeatherRefreshing(true);
+    try {
+      const result = await api.getWeatherCurrent();
+      if (!result?.weather) throw new Error("Weather response is empty");
+      setWeatherData(result.weather);
+      setWeatherLoadFailed(false);
+    } catch {
+      setWeatherLoadFailed(true);
+    } finally {
+      setWeatherRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshWeather();
+    const interval = window.setInterval(refreshWeather, 60_000);
+    return () => window.clearInterval(interval);
+  }, [refreshWeather]);
+
+  const weatherTime = weatherData?.timestamp_utc
+    ? new Date(weatherData.timestamp_utc).toLocaleTimeString("en-IN", {
+        timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", timeZoneName: "short",
+      })
+    : null;
   const [autoStatus, setAutoStatus] = useState<any>(null);
   const [activeAlerts, setActiveAlerts] = useState<any[]>([]);
   const [aerationStatus, setAerationStatus] = useState<any>(null);
 
   const fetchSupplementaryData = useCallback(async () => {
     try {
-      const [weatherRes, autoRes, alertsRes, aerRes] =
+      const [autoRes, alertsRes, aerRes] =
         await Promise.allSettled([
-          api.getWeatherCurrent(),
           api.getAutonomousStatus(),
           api.getAlerts("ACTIVE"),
           api.getAerationStatus(),
         ]);
 
-      if (weatherRes.status === "fulfilled") setWeatherData(weatherRes.value?.weather ?? null);
       if (autoRes.status === "fulfilled") setAutoStatus(autoRes.value ?? null);
       if (alertsRes.status === "fulfilled" && Array.isArray(alertsRes.value)) {
         setActiveAlerts(alertsRes.value);
@@ -905,11 +931,12 @@ export const Dashboard: React.FC = () => {
         <div className="flex items-center justify-between">
           <h2 id="section-weather" className="text-xs font-bold uppercase tracking-wider text-[#68776F] flex items-center gap-1.5">
             <CloudRain className="h-3.5 w-3.5 text-[#168B91]" />
-            <span>Section 7 — Coastal Weather Station &amp; Delta Forecast</span>
+            <span>Section 7 — Nellore Coastal Weather</span>
           </h2>
-          <span className="text-[11px] text-[#68776F]">
-            Station: <strong className="text-[#172820]">Nellore Coastal Delta (14.44° N, 79.99° E)</strong>
-          </span>
+          <button type="button" className="btn-secondary shrink-0 text-xs"
+            onClick={() => void refreshWeather()} disabled={weatherRefreshing}>
+            {weatherRefreshing ? "Checking weather…" : "Refresh weather"}
+          </button>
         </div>
 
         <div className="soft-card p-4 bg-white">
@@ -925,9 +952,11 @@ export const Dashboard: React.FC = () => {
               <span className="text-[10px] text-[#68776F] block mt-0.5">
                 {weatherData
                   ? weatherData.is_simulated
-                    ? "Simulated Empirical Model"
-                    : weatherData.provider_name || "Live Weather Service"
-                  : "Weather service unreachable"}
+                    ? "Simulated fallback"
+                    : weatherData.provider_name || "Weather provider"
+                  : weatherLoadFailed ? "Weather service unreachable" : "Checking weather…"}
+                {weatherTime && ` · ${weatherTime}`}
+                {weatherLoadFailed && weatherData && " · Showing last available values"}
               </span>
             </div>
 
@@ -957,7 +986,7 @@ export const Dashboard: React.FC = () => {
 
             <div>
               <span className="text-[10px] font-bold text-[#68776F] uppercase block">
-                Rainfall Today
+                Recent Precipitation
               </span>
               <p className="text-base font-black text-[#172820] mt-1 tabular-nums">
                 {weatherData?.rainfall_mm ?? "--"} mm
@@ -987,7 +1016,7 @@ export const Dashboard: React.FC = () => {
                 {weatherData?.atmospheric_pressure_hpa ?? "--"} hPa
               </p>
               <span className="text-[10px] text-[#21845A] font-bold block mt-0.5">
-                {weatherData?.atmospheric_pressure_hpa != null ? "Measured" : "Unavailable"}
+                {weatherData?.atmospheric_pressure_hpa != null ? (weatherData.is_simulated ? "Simulated" : "Model-derived") : "Unavailable"}
               </span>
             </div>
           </div>
