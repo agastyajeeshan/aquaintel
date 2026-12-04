@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { ArrowLeft } from "lucide-react";
 import { AppProvider, useApp } from "./context/AppContext";
 import { Navbar } from "./components/Navbar";
 import { Sidebar } from "./components/Sidebar";
@@ -33,7 +34,7 @@ const Settings = React.lazy(() => import("./pages/Settings").then(m => ({ defaul
 const Auth = React.lazy(() => import("./pages/Auth").then(m => ({ default: m.Auth })));
 
 const MainContent: React.FC = () => {
-  const { activePage, selectedPondId } = useApp();
+  const { activePage, selectedPondId, canGoBack, goBack } = useApp();
   const mainScrollRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -57,6 +58,12 @@ const MainContent: React.FC = () => {
           className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden app-scroll"
         >
           <div className="max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-8">
+            {canGoBack && (
+              <button type="button" onClick={goBack} className="btn-secondary mb-4 inline-flex items-center gap-2 text-sm">
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Back
+              </button>
+            )}
             <ErrorBoundary>
               <React.Suspense fallback={<PageLoadingSkeleton />}>
                 {activePage === "dashboard" && <Dashboard />}

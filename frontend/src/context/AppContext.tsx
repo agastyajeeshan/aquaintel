@@ -41,8 +41,9 @@ export interface AutonomousStatusSummary {
 interface AppContextType {
   activePage: PageId;
   setActivePage: (page: PageId) => void;
+  canGoBack: boolean;
+  goBack: () => void;
   selectedPondId: number;
-  setSelectedPondId: (id: number) => void;
   isDemoMode: boolean;
   setIsDemoMode: (val: boolean) => void;
   isOffline: boolean;
@@ -84,9 +85,29 @@ const demoViewerUser: User = {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
+type PageLocation = { page: PageId; pondId: number };
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activePage, setActivePage] = useState<PageId>(() => ENV.hostedDemo && !localStorage.getItem(ENV.authTokenKey) ? "auth" : "dashboard");
-  const [selectedPondId, setSelectedPondId] = useState<number>(1);
+  const [pageHistory, setPageHistory] = useState<PageLocation[]>(() => [{
+    page: ENV.hostedDemo && !localStorage.getItem(ENV.authTokenKey) ? "auth" : "dashboard",
+    pondId: 1,
+  }]);
+  const { page: activePage, pondId: selectedPondId } = pageHistory[pageHistory.length - 1];
+  const canGoBack = pageHistory.length > 1;
+
+  const navigate = (page: PageId, pondId?: number) => {
+    setPageHistory((history) => {
+      const current = history[history.length - 1];
+      const next = { page, pondId: pondId ?? current.pondId };
+      if (current.page === next.page && current.pondId === next.pondId) return history;
+      const previous = current.page === "auth" ? history.slice(0, -1) : history;
+      const last = previous[previous.length - 1];
+      return last?.page === next.page && last.pondId === next.pondId ? previous : [...previous, next];
+    });
+  };
+
+  const setActivePage = (page: PageId) => navigate(page);
+  const goBack = () => setPageHistory((history) => history.length > 1 ? history.slice(0, -1) : history);
   const [isDemoMode, setIsDemoMode] = useState<boolean>(true);
   const [isOffline, setIsOffline] = useState<boolean>(false);
   const [offlineQueueCount, setOfflineQueueCount] = useState<number>(0);
@@ -136,7 +157,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setIsAuthenticated(false);
       setIsDemoMode(true);
       setCurrentUserState(demoViewerUser);
-      if (ENV.hostedDemo) setActivePage("auth");
+      if (ENV.hostedDemo) setPageHistory([{ page: "auth", pondId: 1 }]);
       await refreshData();
     }
   };
@@ -352,18 +373,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []);
 
-  const navigateToPondDetail = (pondId: number) => {
-    setSelectedPondId(pondId);
-    setActivePage("pond-detail");
-  };
+  const navigateToPondDetail = (pondId: number) => navigate("pond-detail", pondId);
 
   return (
     <AppContext.Provider
       value={{
         activePage,
         setActivePage,
+        canGoBack,
+        goBack,
         selectedPondId,
-        setSelectedPondId,
         isDemoMode,
         setIsDemoMode,
         isOffline,
